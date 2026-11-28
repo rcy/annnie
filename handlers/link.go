@@ -3,47 +3,41 @@ package handlers
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"fmt"
 	"goirc/db/model"
-	"goirc/internal/og"
 	"goirc/internal/responder"
 	db "goirc/model"
+	"goirc/workers/linkog"
+
+	"github.com/riverqueue/river"
 )
 
-func Link(params responder.Responder) error {
-	q := model.New(db.DB)
+type JobInserter interface {
+	Insert(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error
+}
 
-	url := params.Match(1)
+// Link saves a shared link right away, then queues a job to fetch its Open
+// Graph data so a slow or failing site doesn't hold up or lose the link.
+func Link(jobs JobInserter) func(responder.Responder) error {
+	return func(params responder.Responder) error {
+		ctx := params.Context()
+		q := model.New(db.DB)
 
-	// posted in a private message?
-	isAnonymous := params.Target() == params.Nick()
-
-	tags, err := og.Fetch(context.TODO(), url)
-	if err != nil {
-		if !errors.Is(err, og.ErrNoTags) {
+		note, err := q.InsertNote(ctx, model.InsertNoteParams{
+			Target: params.Target(),
+			Nick:   sql.NullString{String: params.Nick(), Valid: true},
+			Kind:   "link",
+			Text:   sql.NullString{String: params.Match(1), Valid: true},
+			// posted in a private message?
+			Anon: params.Target() == params.Nick(),
+		})
+		if err != nil {
 			return err
 		}
-	}
 
-	_, err = q.InsertNote(context.TODO(), model.InsertNoteParams{
-		Target:        params.Target(),
-		Nick:          sql.NullString{String: params.Nick(), Valid: true},
-		Kind:          "link",
-		Text:          sql.NullString{String: url, Valid: true},
-		Anon:          isAnonymous,
-		OgTitle:       tags.Title,
-		OgDescription: tags.Description,
-		OgImage:       tags.Image,
-	})
-	if err != nil {
-		return err
-	}
-
-	if isAnonymous {
-		params.Privmsgf(params.Target(), `thanks for the link: title="%s" description="%s"`, tags.Title.String, tags.Description.String)
-
+		if err := jobs.Insert(ctx, linkog.JobArgs{NoteID: note.ID}, nil); err != nil {
+			return fmt.Errorf("queue link og for note %d: %w", note.ID, err)
+		}
 		return nil
 	}
-
-	return nil
 }

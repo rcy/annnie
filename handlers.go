@@ -49,7 +49,7 @@ import (
 	"github.com/robfig/cron"
 )
 
-func addHandlers(b *bot.Bot) {
+func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	nick := regexp.QuoteMeta(b.Conn.GetNick())
 
 	b.Handle(fmt.Sprintf(`^%s:?(.+)$`, nick), annie.Handle)
@@ -114,7 +114,7 @@ func addHandlers(b *bot.Bot) {
 	b.Handle(`^\?(\S+)`, handlers.Seen)
 	b.Handle(`^("[^"]+)$`, handlers.Quote)
 	b.Handle(`^tz`, tz.Handle)
-	b.Handle(`(https?://\S+)`, handlers.Link)
+	b.Handle(`(https?://\S+)`, handlers.Link(jobs))
 	b.Handle(`\b69[^0-9]*\b`, handlers.Nice)
 	b.Handle(`\bsixty.?nine\b`, handlers.Nice)
 	b.Handle(`night`, bedtime.Handle)

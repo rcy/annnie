@@ -17,7 +17,23 @@ The UI is mounted at `/river`. Candidates below are in priority order.
   before the next market open, so a retry still gets the closing price.
 - **Status:** done.
 
-## 2. "On this day" (daily 14:15:16 Vancouver)
+## 2. Link enrichment (Open Graph data for shared links)
+
+- **Was:** `handlers.Link` fetched OG tags inline (up to 5s) before saving the
+  note. If the fetch failed for any reason other than "no tags", the link was
+  never saved and the error was posted to the channel.
+- **Now:** `handlers.Link` saves the note immediately and queues a `link_og` job
+  (`workers/linkog`). The worker fetches the tags, stores them with
+  `UpdateNoteOG`, and sends the anonymous "thanks for the link" reply for links
+  sent by private message.
+- **Notes:** uses River's default of 25 attempts (retries spread over about
+  20 days). A page with no tags finishes without retrying. If every attempt
+  fails, the note keeps empty OG fields; the existing `POST /backfill-og` still
+  picks those up. An anonymous sender's "thanks" reply waits until a fetch
+  succeeds, which may be much later, or never comes if every attempt fails.
+- **Status:** done.
+
+## 3. "On this day" (daily 14:15:16 Vancouver)
 
 - **Is:** `robfig/cron` entry in `handlers.go`. Picks a random note from this
   day in a past year, credits the author with `stock.Credit`, posts to the channel.
@@ -27,7 +43,7 @@ The UI is mounted at `/river`. Candidates below are in priority order.
   into separate steps) before allowing retries. The worker needs the `*bot.Bot`
   to post.
 
-## 3. Reminders
+## 4. Reminders
 
 - **Is:** `RemindMe` writes a row to `reminders`; `b.Repeat(10s, DoRemind)`
   polls for due rows and posts them.
@@ -37,7 +53,7 @@ The UI is mounted at `/river`. Candidates below are in priority order.
   drop the table and use River's job list. Check whether anything lists or
   cancels reminders.
 
-## 4. Low value, probably skip
+## 5. Low value, probably skip
 
 - `handlers/nice.go`: 10s-delayed "nice" reply in a goroutine, lost on restart.
 - Join handlers in `bot/irc.go` (`SendLaters`, `SendMissed`, `greetNewUser`):

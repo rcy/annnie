@@ -13,6 +13,7 @@ import (
 	appriver "goirc/river"
 	"goirc/util"
 	"goirc/web"
+	"goirc/workers/linkog"
 	"goirc/workers/noop"
 	"goirc/workers/portfoliosnapshot"
 	"log"
@@ -66,13 +67,12 @@ func main() {
 		log.Printf("MCP: connected to %d tool(s)", len(mcpClient.ListTools()))
 	}
 
-	addHandlers(b)
-
 	// River job queue
 	dataDir := filepath.Dir(evokeFile)
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &noop.JobWorker{})
 	river.AddWorker(workers, &portfoliosnapshot.JobWorker{})
+	river.AddWorker(workers, &linkog.JobWorker{Privmsgf: b.MakePrivmsgf()})
 
 	vancouver, err := time.LoadLocation("America/Los_Angeles")
 	if err != nil {
@@ -89,6 +89,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	addHandlers(b, riverClient)
 
 	ctx, stop := signal.NotifyContext(context.Background(),
 		syscall.SIGINT,

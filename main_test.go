@@ -12,7 +12,7 @@ func TestMain(t *testing.T) {
 	var b bot.Bot
 	b.Conn = irc.IRC("testbot", "testbot")
 
-	addHandlers(&b)
+	addHandlers(&b, nil)
 
 	for _, tc := range []struct {
 		message string

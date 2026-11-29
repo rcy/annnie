@@ -99,7 +99,7 @@ CREATE TABLE stock_transactions(
   amount_usd real not null,
   shares real not null,
   price real not null
-);
+, lot_id integer references stock_transactions);
 CREATE TABLE portfolio_snapshots(
   id integer not null primary key,
   created_at datetime not null default current_timestamp,

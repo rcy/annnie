@@ -12,6 +12,7 @@ import (
 	"goirc/db/model"
 	"goirc/events"
 	"goirc/handlers/annie"
+	"goirc/handlers/stock"
 	"goirc/handlers/xkcd"
 	"goirc/image"
 	"goirc/internal/idstr"
@@ -24,6 +25,7 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -711,6 +713,15 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 				notes[noteRows[i].StockTransactionID.Int64] = &noteRows[i]
 			}
 
+			// The gain or loss on each sale. Pointers, as above, so that a gain
+			// of exactly $0 still shows; a struct, because templates follow a
+			// pointer to a field but won't compare or format a *float64.
+			type gainCell struct{ Amount float64 }
+			gains := map[int64]*gainCell{}
+			for id, gain := range stock.RealizedGains(txns) {
+				gains[id] = &gainCell{Amount: gain}
+			}
+
 			tmpl, err := template.New("").Funcs(template.FuncMap{
 				"time": func(t time.Time) string {
 					return t.In(pacific).Format("2006-01-02 15:04")
@@ -718,6 +729,7 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 				"safeJS": func(s string) template.JS {
 					return template.JS(s)
 				},
+				"abs": math.Abs,
 			}).Parse(stockTransactionsTemplateContent)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -726,6 +738,7 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 			err = tmpl.Execute(w, map[string]any{
 				"transactions": txns,
 				"notes":        notes,
+				"gains":        gains,
 				"chartJSON":    string(chartJSON),
 			})
 			if err != nil {

@@ -170,14 +170,15 @@ on conflict(key) do update set value = excluded.value, nick = excluded.nick;
 delete from configs where key = @key;
 
 -- name: InsertStockTransaction :one
-insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?)
+-- lot_id is the BUY a SELL comes from, and null for every other verb.
+insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price, lot_id) values(?, ?, ?, ?, ?, ?, ?)
 returning id;
 
 -- name: NickStockTransactions :many
-select * from stock_transactions where nick = ? order by created_at asc;
+select * from stock_transactions where nick = ? order by created_at asc, id asc;
 
 -- name: AllStockTransactions :many
-select * from stock_transactions order by created_at desc;
+select * from stock_transactions order by created_at desc, id desc;
 
 -- name: UpsertPortfolioSnapshot :exec
 insert into portfolio_snapshots(date, nick, value) values(?, ?, ?)

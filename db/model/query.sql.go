@@ -121,7 +121,7 @@ func (q *Queries) AllPortfolioSnapshots(ctx context.Context) ([]PortfolioSnapsho
 }
 
 const allStockTransactions = `-- name: AllStockTransactions :many
-select id, created_at, nick, verb, symbol, amount_usd, shares, price from stock_transactions order by created_at desc
+select id, created_at, nick, verb, symbol, amount_usd, shares, price, lot_id from stock_transactions order by created_at desc, id desc
 `
 
 func (q *Queries) AllStockTransactions(ctx context.Context) ([]StockTransaction, error) {
@@ -142,6 +142,7 @@ func (q *Queries) AllStockTransactions(ctx context.Context) ([]StockTransaction,
 			&i.AmountUsd,
 			&i.Shares,
 			&i.Price,
+			&i.LotID,
 		); err != nil {
 			return nil, err
 		}
@@ -581,7 +582,7 @@ func (q *Queries) InsertOnThisDayRun(ctx context.Context, arg InsertOnThisDayRun
 }
 
 const insertStockTransaction = `-- name: InsertStockTransaction :one
-insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?)
+insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price, lot_id) values(?, ?, ?, ?, ?, ?, ?)
 returning id
 `
 
@@ -592,8 +593,10 @@ type InsertStockTransactionParams struct {
 	AmountUsd float64
 	Shares    float64
 	Price     float64
+	LotID     sql.NullInt64
 }
 
+// lot_id is the BUY a SELL comes from, and null for every other verb.
 func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTransactionParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertStockTransaction,
 		arg.Nick,
@@ -602,6 +605,7 @@ func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTra
 		arg.AmountUsd,
 		arg.Shares,
 		arg.Price,
+		arg.LotID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -1054,7 +1058,7 @@ func (q *Queries) NickBySession(ctx context.Context, session string) (NickSessio
 }
 
 const nickStockTransactions = `-- name: NickStockTransactions :many
-select id, created_at, nick, verb, symbol, amount_usd, shares, price from stock_transactions where nick = ? order by created_at asc
+select id, created_at, nick, verb, symbol, amount_usd, shares, price, lot_id from stock_transactions where nick = ? order by created_at asc, id asc
 `
 
 func (q *Queries) NickStockTransactions(ctx context.Context, nick string) ([]StockTransaction, error) {
@@ -1075,6 +1079,7 @@ func (q *Queries) NickStockTransactions(ctx context.Context, nick string) ([]Sto
 			&i.AmountUsd,
 			&i.Shares,
 			&i.Price,
+			&i.LotID,
 		); err != nil {
 			return nil, err
 		}

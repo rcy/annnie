@@ -150,6 +150,7 @@ type StockTransaction struct {
 	AmountUsd float64
 	Shares    float64
 	Price     float64
+	LotID     sql.NullInt64
 }
 
 type Visit struct {

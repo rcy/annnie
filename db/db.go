@@ -1,6 +1,8 @@
 package db
 
 import (
+	"fmt"
+	"goirc/internal/lots"
 	"log"
 
 	"github.com/BurntSushi/migration"
@@ -405,6 +407,7 @@ alter table on_this_day drop column credited_at;
 `)
 			return err
 		},
+		linkSellsToLots,
 	}
 
 	db, err := migration.Open("sqlite", dbfile, migrations)
@@ -422,4 +425,85 @@ alter table on_this_day drop column credited_at;
 	}
 
 	return sqlx.NewDb(db, "sqlite")
+}
+
+// linkSellsToLots adds stock_transactions.lot_id, the BUY a SELL came from,
+// and fills it in for existing sells. It replays each nick's buys and sells in
+// order, taking each sell from the oldest buys first, as positions were
+// valued before. A sell that spans several buys is split into one row per
+// buy: the original row keeps the first part, and new rows with the same time
+// and price hold the rest.
+func linkSellsToLots(tx migration.LimitedTx) error {
+	log.Println("MIGRATE: link sells to the buys they came from")
+	if _, err := tx.Exec(`alter table stock_transactions add column lot_id integer references stock_transactions`); err != nil {
+		return err
+	}
+
+	type row struct {
+		id                    int64
+		nick, verb, symbol    string
+		amount, shares, price float64
+	}
+	rs, err := tx.Query(`select id, nick, verb, symbol, amount_usd, shares, price from stock_transactions where verb in ('BUY', 'SELL') order by created_at, id`)
+	if err != nil {
+		return err
+	}
+	var rows []row
+	for rs.Next() {
+		var r row
+		if err := rs.Scan(&r.id, &r.nick, &r.verb, &r.symbol, &r.amount, &r.shares, &r.price); err != nil {
+			_ = rs.Close()
+			return err
+		}
+		rows = append(rows, r)
+	}
+	if err := rs.Close(); err != nil {
+		return err
+	}
+
+	open := map[string][]lots.Lot{} // by nick and symbol, oldest first
+	for _, r := range rows {
+		key := r.nick + "\x00" + r.symbol
+		if r.verb == "BUY" {
+			open[key] = append(open[key], lots.Lot{ID: r.id, Shares: r.shares})
+			continue
+		}
+
+		takes, short := lots.Allocate(open[key], r.shares)
+		if len(takes) == 0 {
+			log.Printf("MIGRATE: sell %d of %s by %s has no buy to come from; leaving it unlinked", r.id, r.symbol, r.nick)
+			continue
+		}
+		if short > 0 {
+			log.Printf("MIGRATE: sell %d of %s by %s is %g shares more than was held; adding them to its last part", r.id, r.symbol, r.nick, short)
+			takes[len(takes)-1].Shares += short
+		}
+
+		amounts := lots.Amounts(takes, r.amount)
+		for i, take := range takes {
+			amount := amounts[i]
+			if i == 0 {
+				_, err = tx.Exec(`update stock_transactions set lot_id = ?, shares = ?, amount_usd = ? where id = ?`, take.LotID, take.Shares, amount, r.id)
+			} else {
+				// Copy created_at in SQL: a round trip through Go would change
+				// its text format, and times are ordered as text.
+				_, err = tx.Exec(`insert into stock_transactions(created_at, nick, verb, symbol, amount_usd, shares, price, lot_id)
+select created_at, nick, verb, symbol, ?, ?, price, ? from stock_transactions where id = ?`,
+					amount, take.Shares, take.LotID, r.id)
+			}
+			if err != nil {
+				return fmt.Errorf("sell %d: %w", r.id, err)
+			}
+		}
+
+		// Take the sold shares out of the open lots.
+		taken := map[int64]float64{}
+		for _, take := range takes {
+			taken[take.LotID] += take.Shares
+		}
+		for i := range open[key] {
+			open[key][i].Shares -= taken[open[key][i].ID]
+		}
+	}
+	return nil
 }

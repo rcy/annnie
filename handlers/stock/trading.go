@@ -2,11 +2,14 @@ package stock
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"goirc/db/model"
-	"math"
+	"goirc/internal/lots"
 	"goirc/internal/responder"
 	db "goirc/model"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -79,6 +82,15 @@ func HandleSell(params responder.Responder) error {
 	amountStr := params.Match(2)
 	sellAll := amountStr == ""
 
+	var amount float64
+	if !sellAll {
+		var err error
+		amount, err = strconv.ParseFloat(amountStr, 64)
+		if err != nil {
+			return fmt.Errorf("invalid amount: %s", amountStr)
+		}
+	}
+
 	resolved, err := resolveSymbol(symbol)
 	if err != nil {
 		return err
@@ -97,56 +109,97 @@ func HandleSell(params responder.Responder) error {
 	}
 	price := qr.Chart.Result[0].Meta.RegularMarketPrice
 
-	q := model.New(db.DB.DB)
 	nick := params.Nick()
-	ctx := context.Background()
-
-	txns, err := q.NickStockTransactions(ctx, nick)
+	sold, err := sell(context.Background(), nick, symbol, price, amount, sellAll)
+	var r refusal
+	if errors.As(err, &r) {
+		params.Privmsgf(params.Target(), "%s: %s", nick, r)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 
-	held := sharesHeld(txns, symbol)
+	params.Privmsgf(params.Target(), "%s: sold $%.2f of %s @ $%.2f/share", nick, sold, symbol, price)
+	return nil
+}
 
-	var amount, shares float64
-	if sellAll {
-		if held < 0.0001 {
-			params.Privmsgf(params.Target(), "%s: you don't hold any %s", nick, symbol)
-			return nil
+// refusal is a sale that can't go ahead, explained to the seller.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
+
+// sell sells amount dollars of nick's symbol at price, or everything held if
+// all is set, and returns the dollars sold. It writes one SELL row per lot the
+// sale draws from, oldest lot first. It returns a refusal if nick doesn't hold
+// enough.
+func sell(ctx context.Context, nick, symbol string, price, amount float64, all bool) (float64, error) {
+	// Read the open lots and write the sale in one transaction, so that two
+	// sales at once can't both take the same shares.
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := model.New(db.DB.DB).WithTx(tx)
+
+	txns, err := q.NickStockTransactions(ctx, nick)
+	if err != nil {
+		return 0, err
+	}
+
+	var open []lots.Lot
+	var held float64
+	for _, l := range buildLots(txns) {
+		if l.symbol == symbol {
+			open = append(open, lots.Lot{ID: l.id, Shares: l.shares})
+			held += l.shares
+		}
+	}
+
+	var shares float64
+	if all {
+		if held < lots.Dust {
+			return 0, refusal(fmt.Sprintf("you don't hold any %s", symbol))
 		}
 		shares = held
 		amount = shares * price
 	} else {
-		amount, err = strconv.ParseFloat(amountStr, 64)
-		if err != nil {
-			return fmt.Errorf("invalid amount: %s", amountStr)
-		}
 		shares = amount / price
-		currentValue := held * price
-		if currentValue < amount {
-			params.Privmsgf(params.Target(), "%s: not enough %s ($%.2f worth held)", nick, symbol, currentValue)
-			return nil
+		if currentValue := held * price; currentValue < amount {
+			return 0, refusal(fmt.Sprintf("not enough %s ($%.2f worth held)", symbol, currentValue))
 		}
 	}
 
-	_, err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
-		Nick:      nick,
-		Verb:      "SELL",
-		Symbol:    symbol,
-		AmountUsd: amount,
-		Shares:    shares,
-		Price:     price,
-	})
-	if err != nil {
-		return err
+	takes, short := lots.Allocate(open, shares)
+	if len(takes) == 0 {
+		return 0, fmt.Errorf("%s: no lots to sell from", symbol)
 	}
-
-	params.Privmsgf(params.Target(), "%s: sold $%.2f of %s @ $%.2f/share", nick, amount, symbol, price)
-	return nil
+	takes[len(takes)-1].Shares += short // a rounding hair over what's held
+	amounts := lots.Amounts(takes, amount)
+	for i, take := range takes {
+		_, err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
+			Nick:      nick,
+			Verb:      "SELL",
+			Symbol:    symbol,
+			AmountUsd: amounts[i],
+			Shares:    take.Shares,
+			Price:     price,
+			LotID:     sql.NullInt64{Int64: take.LotID, Valid: true},
+		})
+		if err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return amount, nil
 }
 
-// lot represents a single buy that may have been partially sold (FIFO).
+// lot represents a single buy that may have been partially sold.
 type lot struct {
+	id        int64 // the BUY transaction
 	symbol    string
 	buyDate   time.Time
 	buyPrice  float64
@@ -154,13 +207,17 @@ type lot struct {
 	costBasis float64 // remaining cost basis for this lot
 }
 
-// buildLots computes open lots from a transaction log using FIFO order.
+// buildLots computes open lots, oldest first: each BUY, less the SELLs linked
+// to it.
 func buildLots(txns []model.StockTransaction) []lot {
-	var lots []lot
+	var all []lot
+	index := map[int64]int{}
 	for _, t := range txns {
 		switch t.Verb {
 		case "BUY":
-			lots = append(lots, lot{
+			index[t.ID] = len(all)
+			all = append(all, lot{
+				id:        t.ID,
 				symbol:    t.Symbol,
 				buyDate:   t.CreatedAt,
 				buyPrice:  t.Price,
@@ -168,30 +225,20 @@ func buildLots(txns []model.StockTransaction) []lot {
 				costBasis: t.AmountUsd,
 			})
 		case "SELL":
-			remaining := t.Shares
-			for i := range lots {
-				if lots[i].symbol != t.Symbol || lots[i].shares < 0.0001 {
-					continue
-				}
-				if lots[i].shares <= remaining {
-					remaining -= lots[i].shares
-					lots[i].costBasis = 0
-					lots[i].shares = 0
-				} else {
-					lots[i].costBasis -= (remaining / lots[i].shares) * lots[i].costBasis
-					lots[i].shares -= remaining
-					remaining = 0
-				}
-				if remaining < 0.0001 {
-					break
-				}
+			i, ok := index[t.LotID.Int64]
+			if !t.LotID.Valid || !ok {
+				continue
 			}
+			l := &all[i]
+			if l.shares > 0 {
+				l.costBasis -= (t.Shares / l.shares) * l.costBasis
+			}
+			l.shares -= t.Shares
 		}
 	}
-	// Filter out empty lots
 	var open []lot
-	for _, l := range lots {
-		if l.shares >= 0.0001 {
+	for _, l := range all {
+		if l.shares >= lots.Dust {
 			open = append(open, l)
 		}
 	}
@@ -342,18 +389,33 @@ func Debit(ctx context.Context, q *model.Queries, nick string, amount float64) (
 	})
 }
 
-func sharesHeld(txns []model.StockTransaction, symbol string) float64 {
-	var shares float64
+// RealizedGains returns the gain (negative for a loss) on each SELL in txns,
+// keyed by its id: the sale amount less what its shares cost in the lot it
+// came from, rounded to the cent. A SELL whose lot isn't in txns is left out.
+func RealizedGains(txns []model.StockTransaction) map[int64]float64 {
+	costPerShare := map[int64]float64{} // by BUY id
 	for _, t := range txns {
-		if t.Symbol != symbol {
-			continue
-		}
-		switch t.Verb {
-		case "BUY":
-			shares += t.Shares
-		case "SELL":
-			shares -= t.Shares
+		if t.Verb == "BUY" && t.Shares > 0 {
+			costPerShare[t.ID] = t.AmountUsd / t.Shares
 		}
 	}
-	return shares
+	gains := map[int64]float64{}
+	for _, t := range txns {
+		if t.Verb != "SELL" || !t.LotID.Valid {
+			continue
+		}
+		cost, ok := costPerShare[t.LotID.Int64]
+		if !ok {
+			continue
+		}
+		// Round away float noise: a sale at the buy price can come out a hair
+		// either side of zero, and on arm64 Go may fuse the multiply and
+		// subtract, which changes the hair.
+		gain := math.Round((t.AmountUsd-t.Shares*cost)*100) / 100
+		if gain == 0 {
+			gain = 0 // not -0
+		}
+		gains[t.ID] = gain
+	}
+	return gains
 }

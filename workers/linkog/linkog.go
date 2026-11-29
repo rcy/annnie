@@ -16,6 +16,10 @@ import (
 
 type JobArgs struct {
 	NoteID int64 `json:"note_id"`
+
+	// Backfill marks a re-fetch of an old link. It skips the anonymous
+	// "thanks for the link" reply, which was already sent when it was shared.
+	Backfill bool `json:"backfill,omitempty"`
 }
 
 func (JobArgs) Kind() string { return "link_og" }
@@ -54,7 +58,7 @@ func (w *JobWorker) Work(ctx context.Context, job *river.Job[JobArgs]) error {
 	}
 
 	// Posted in a private message: acknowledge it there.
-	if note.Anon && note.Nick.String == note.Target {
+	if note.Anon && note.Nick.String == note.Target && !job.Args.Backfill {
 		w.Privmsgf(note.Target, `thanks for the link: title="%s" description="%s"`, tags.Title.String, tags.Description.String)
 	}
 

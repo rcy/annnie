@@ -945,6 +945,45 @@ func (q *Queries) ListLinkNotesNeedingOG(ctx context.Context) ([]ListLinkNotesNe
 	return items, nil
 }
 
+const listYouTubeLinkNotes = `-- name: ListYouTubeLinkNotes :many
+select id, text, og_title, og_image from notes where kind = 'link' and (text like '%youtube.com%' or text like '%youtu.be%') order by id
+`
+
+type ListYouTubeLinkNotesRow struct {
+	ID      int64
+	Text    sql.NullString
+	OgTitle sql.NullString
+	OgImage sql.NullString
+}
+
+func (q *Queries) ListYouTubeLinkNotes(ctx context.Context) ([]ListYouTubeLinkNotesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listYouTubeLinkNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListYouTubeLinkNotesRow
+	for rows.Next() {
+		var i ListYouTubeLinkNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Text,
+			&i.OgTitle,
+			&i.OgImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAnonymousNoteDelivered = `-- name: MarkAnonymousNoteDelivered :one
 update notes set target = ?, created_at = current_timestamp where id = ? returning id, created_at, nick, text, kind, target, anon, og_title, og_description, og_image
 `

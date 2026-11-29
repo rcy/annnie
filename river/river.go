@@ -21,11 +21,12 @@ type Client struct {
 	ui     *riverui.Handler
 }
 
-func New(dataDir string, workers *river.Workers, periodicJobs ...*river.PeriodicJob) (*Client, error) {
+// open opens river.db in dataDir and applies River's migrations.
+func open(dataDir string) (*sql.DB, *riversqlite.Driver, error) {
 	dbPath := filepath.Join(dataDir, "river.db")
 	db, err := sql.Open("sqlite", dbPath+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)")
 	if err != nil {
-		return nil, fmt.Errorf("river: open db: %w", err)
+		return nil, nil, fmt.Errorf("river: open db: %w", err)
 	}
 	db.SetMaxOpenConns(1)
 
@@ -34,13 +35,22 @@ func New(dataDir string, workers *river.Workers, periodicJobs ...*river.Periodic
 	migrator, err := rivermigrate.New(driver, nil)
 	if err != nil {
 		db.Close()
-		return nil, fmt.Errorf("river: new migrator: %w", err)
+		return nil, nil, fmt.Errorf("river: new migrator: %w", err)
 	}
 
 	_, err = migrator.Migrate(context.Background(), rivermigrate.DirectionUp, nil)
 	if err != nil {
 		db.Close()
-		return nil, fmt.Errorf("river: migrate: %w", err)
+		return nil, nil, fmt.Errorf("river: migrate: %w", err)
+	}
+
+	return db, driver, nil
+}
+
+func New(dataDir string, workers *river.Workers, periodicJobs ...*river.PeriodicJob) (*Client, error) {
+	db, driver, err := open(dataDir)
+	if err != nil {
+		return nil, err
 	}
 
 	riverClient, err := river.NewClient(driver, &river.Config{
@@ -96,4 +106,44 @@ func (c *Client) Stop(ctx context.Context) error {
 	err := c.client.Stop(ctx)
 	c.db.Close()
 	return err
+}
+
+// Inserter is an insert-only River client: it queues jobs into river.db but
+// never runs them. It's for one-off commands run alongside the bot, whose own
+// client picks the jobs up.
+type Inserter struct {
+	client *river.Client[*sql.Tx]
+	db     *sql.DB
+}
+
+func NewInserter(dataDir string) (*Inserter, error) {
+	db, driver, err := open(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	client, err := river.NewClient(driver, &river.Config{})
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("river: new insert-only client: %w", err)
+	}
+	return &Inserter{client: client, db: db}, nil
+}
+
+// InsertMany inserts all jobs in one transaction and reports how many were
+// skipped because an identical unique job already exists.
+func (i *Inserter) InsertMany(ctx context.Context, params []river.InsertManyParams) (skipped int, err error) {
+	results, err := i.client.InsertMany(ctx, params)
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range results {
+		if r.UniqueSkippedAsDuplicate {
+			skipped++
+		}
+	}
+	return skipped, nil
+}
+
+func (i *Inserter) Close() {
+	i.db.Close()
 }

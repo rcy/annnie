@@ -17,6 +17,12 @@ import (
 
 var videoIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 
+// IsYouTubeVideo reports whether rawURL is a YouTube video link, which Fetch
+// looks up through oEmbed.
+func IsYouTubeVideo(rawURL string) bool {
+	return youtubeVideoID(rawURL) != ""
+}
+
 // youtubeVideoID returns the video ID for a YouTube video link, or "" if
 // rawURL isn't one (channels, playlists, and other sites).
 func youtubeVideoID(rawURL string) string {

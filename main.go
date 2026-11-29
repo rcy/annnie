@@ -30,6 +30,13 @@ import (
 //go:generate go tool github.com/sqlc-dev/sqlc/cmd/sqlc generate --file db/sqlc.yaml
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "backfill-youtube-og" {
+		if err := backfillYouTubeOG(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	evokeFile, ok := os.LookupEnv("EVOKE_DB")
 	if !ok {
 		log.Fatal("EVOKE_DB not defined")

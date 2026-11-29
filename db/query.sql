@@ -169,8 +169,9 @@ on conflict(key) do update set value = excluded.value, nick = excluded.nick;
 -- name: DeleteConfig :exec
 delete from configs where key = @key;
 
--- name: InsertStockTransaction :exec
-insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?);
+-- name: InsertStockTransaction :one
+insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?)
+returning id;
 
 -- name: NickStockTransactions :many
 select * from stock_transactions where nick = ? order by created_at asc;
@@ -197,8 +198,15 @@ insert into on_this_day(date, note_id) values(?, ?) on conflict(date) do nothing
 -- name: SetOnThisDayAmount :exec
 update on_this_day set amount = ? where date = ? and amount is null;
 
--- name: MarkOnThisDayCredited :execrows
-update on_this_day set credited_at = current_timestamp where date = ? and credited_at is null;
+-- name: SetOnThisDayTransaction :execrows
+update on_this_day set stock_transaction_id = ? where date = ? and stock_transaction_id is null;
 
 -- name: MarkOnThisDayPosted :exec
 update on_this_day set posted_at = current_timestamp where date = ? and posted_at is null;
+
+-- name: OnThisDayTransactionNotes :many
+-- The note behind each on-this-day payout, keyed by its ledger row.
+select d.stock_transaction_id, n.id as note_id, n.kind, n.text
+from on_this_day d
+join notes n on n.id = d.note_id
+where d.stock_transaction_id is not null;

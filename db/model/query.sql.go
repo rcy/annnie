@@ -580,8 +580,9 @@ func (q *Queries) InsertOnThisDayRun(ctx context.Context, arg InsertOnThisDayRun
 	return err
 }
 
-const insertStockTransaction = `-- name: InsertStockTransaction :exec
+const insertStockTransaction = `-- name: InsertStockTransaction :one
 insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?)
+returning id
 `
 
 type InsertStockTransactionParams struct {
@@ -593,8 +594,8 @@ type InsertStockTransactionParams struct {
 	Price     float64
 }
 
-func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTransactionParams) error {
-	_, err := q.db.ExecContext(ctx, insertStockTransaction,
+func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTransactionParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertStockTransaction,
 		arg.Nick,
 		arg.Verb,
 		arg.Symbol,
@@ -602,7 +603,9 @@ func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTra
 		arg.Shares,
 		arg.Price,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertVisit = `-- name: InsertVisit :exec
@@ -1025,18 +1028,6 @@ func (q *Queries) MarkAnonymousNoteDelivered(ctx context.Context, arg MarkAnonym
 	return i, err
 }
 
-const markOnThisDayCredited = `-- name: MarkOnThisDayCredited :execrows
-update on_this_day set credited_at = current_timestamp where date = ? and credited_at is null
-`
-
-func (q *Queries) MarkOnThisDayCredited(ctx context.Context, date string) (int64, error) {
-	result, err := q.db.ExecContext(ctx, markOnThisDayCredited, date)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const markOnThisDayPosted = `-- name: MarkOnThisDayPosted :exec
 update on_this_day set posted_at = current_timestamp where date = ? and posted_at is null
 `
@@ -1314,7 +1305,7 @@ func (q *Queries) NotesBetween(ctx context.Context, arg NotesBetweenParams) ([]N
 }
 
 const onThisDayRun = `-- name: OnThisDayRun :one
-select date, note_id, amount, credited_at, posted_at from on_this_day where date = ?
+select date, note_id, amount, posted_at, stock_transaction_id from on_this_day where date = ?
 `
 
 func (q *Queries) OnThisDayRun(ctx context.Context, date string) (OnThisDay, error) {
@@ -1324,10 +1315,53 @@ func (q *Queries) OnThisDayRun(ctx context.Context, date string) (OnThisDay, err
 		&i.Date,
 		&i.NoteID,
 		&i.Amount,
-		&i.CreditedAt,
 		&i.PostedAt,
+		&i.StockTransactionID,
 	)
 	return i, err
+}
+
+const onThisDayTransactionNotes = `-- name: OnThisDayTransactionNotes :many
+select d.stock_transaction_id, n.id as note_id, n.kind, n.text
+from on_this_day d
+join notes n on n.id = d.note_id
+where d.stock_transaction_id is not null
+`
+
+type OnThisDayTransactionNotesRow struct {
+	StockTransactionID sql.NullInt64
+	NoteID             int64
+	Kind               string
+	Text               sql.NullString
+}
+
+// The note behind each on-this-day payout, keyed by its ledger row.
+func (q *Queries) OnThisDayTransactionNotes(ctx context.Context) ([]OnThisDayTransactionNotesRow, error) {
+	rows, err := q.db.QueryContext(ctx, onThisDayTransactionNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OnThisDayTransactionNotesRow
+	for rows.Next() {
+		var i OnThisDayTransactionNotesRow
+		if err := rows.Scan(
+			&i.StockTransactionID,
+			&i.NoteID,
+			&i.Kind,
+			&i.Text,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const randomHistoricalNote = `-- name: RandomHistoricalNote :one
@@ -1392,6 +1426,23 @@ type SetOnThisDayAmountParams struct {
 func (q *Queries) SetOnThisDayAmount(ctx context.Context, arg SetOnThisDayAmountParams) error {
 	_, err := q.db.ExecContext(ctx, setOnThisDayAmount, arg.Amount, arg.Date)
 	return err
+}
+
+const setOnThisDayTransaction = `-- name: SetOnThisDayTransaction :execrows
+update on_this_day set stock_transaction_id = ? where date = ? and stock_transaction_id is null
+`
+
+type SetOnThisDayTransactionParams struct {
+	StockTransactionID sql.NullInt64
+	Date               string
+}
+
+func (q *Queries) SetOnThisDayTransaction(ctx context.Context, arg SetOnThisDayTransactionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOnThisDayTransaction, arg.StockTransactionID, arg.Date)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const unsentAnonymousNotes = `-- name: UnsentAnonymousNotes :many

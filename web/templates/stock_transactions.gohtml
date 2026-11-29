@@ -11,6 +11,7 @@
       .buy { color: green; }
       .sell { color: red; }
       .right { text-align: right; }
+      .note { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #chart-container { max-width: 800px; margin-bottom: 24px; }
     </style>
   </head>
@@ -28,6 +29,7 @@
         <th class="right">amount</th>
         <th class="right">shares</th>
         <th class="right">price/share</th>
+        <th>note</th>
       </tr>
       {{range .transactions}}
       <tr>
@@ -38,6 +40,7 @@
         <td class="right">${{printf "%.0f" .AmountUsd}}</td>
         <td class="right">{{if or (eq .Verb "BUY") (eq .Verb "SELL")}}{{printf "%.4g" .Shares}}{{end}}</td>
         <td class="right">{{if or (eq .Verb "BUY") (eq .Verb "SELL")}}${{printf "%.2f" .Price}}{{end}}</td>
+        <td class="note">{{with index $.notes .ID}}{{if eq .Kind "link"}}<a href="{{.Text.String}}" rel="noopener noreferrer nofollow">{{.Text.String}}</a>{{else}}<a href="/note/{{.NoteID}}">note {{.NoteID}}</a>{{end}}{{end}}</td>
       </tr>
       {{end}}
     </table>

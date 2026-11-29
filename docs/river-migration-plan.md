@@ -39,12 +39,12 @@ The UI is mounted at `/river`. Candidates below are in priority order.
   day in a past year, credited the author with `stock.Credit`, posted to the channel.
 - **Now:** River periodic job `on_this_day` (`workers/onthisday`). If the note
   is a link, the worker GETs it first (15s timeout); a non-2xx response or a
-  failed request deducts the amount instead of crediting it.
+  failed request records a `DEBIT` instead of a `CREDIT`.
 - **Notes:** each day's run is recorded in the `on_this_day` table (keyed by the
   date in the job args), one column per step: note picked, amount decided,
-  credited, posted. A retry skips finished steps, so it reuses the same note
-  and amount. Marking credited and inserting the credit share a transaction,
-  so it can't pay twice. The IRC post can't join that transaction: a crash
+  paid (`stock_transaction_id`, the ledger row), posted. A retry skips finished
+  steps, so it reuses the same note and amount. Inserting the ledger row and
+  linking it share a transaction, so it can't pay twice. The IRC post can't join that transaction: a crash
   between sending and marking it could post twice. An unreachable link fails
   the attempt (5 attempts, about 6 minutes) and counts as dead on the last
   one. `robfig/cron` is still used, but only by `river.Cron` to parse schedules.

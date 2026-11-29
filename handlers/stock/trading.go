@@ -58,7 +58,7 @@ func HandleBuy(params responder.Responder) error {
 
 	shares := amount / price
 
-	err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
+	_, err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "BUY",
 		Symbol:    symbol,
@@ -129,7 +129,7 @@ func HandleSell(params responder.Responder) error {
 		}
 	}
 
-	err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
+	_, err = q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "SELL",
 		Symbol:    symbol,
@@ -315,9 +315,9 @@ func marketPnL(portfolio float64, txns []model.StockTransaction) float64 {
 	return pnl
 }
 
-// Credit adds amount to nick's cash, using q so that it can run inside a
-// caller's transaction.
-func Credit(ctx context.Context, q *model.Queries, nick string, amount float64) error {
+// Credit adds amount to nick's cash and returns the new transaction's id. It
+// uses q so that it can run inside a caller's transaction.
+func Credit(ctx context.Context, q *model.Queries, nick string, amount float64) (int64, error) {
 	return q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "CREDIT",
@@ -328,9 +328,10 @@ func Credit(ctx context.Context, q *model.Queries, nick string, amount float64) 
 	})
 }
 
-// Debit takes amount (positive) from nick's cash, using q so that it can run
-// inside a caller's transaction. Cash may go negative.
-func Debit(ctx context.Context, q *model.Queries, nick string, amount float64) error {
+// Debit takes amount (positive) from nick's cash and returns the new
+// transaction's id. It uses q so that it can run inside a caller's
+// transaction. Cash may go negative.
+func Debit(ctx context.Context, q *model.Queries, nick string, amount float64) (int64, error) {
 	return q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "DEBIT",

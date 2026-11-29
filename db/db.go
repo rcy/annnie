@@ -382,6 +382,29 @@ create table on_this_day(
 `)
 			return err
 		},
+		func(tx migration.LimitedTx) error {
+			log.Println("MIGRATE: link on_this_day to its stock transaction")
+			_, err := tx.Exec(`
+alter table on_this_day add column stock_transaction_id integer references stock_transactions;
+
+-- credited_at and the ledger row's created_at were set in the same
+-- transaction, so they match to within a second.
+update on_this_day set stock_transaction_id = (
+  select t.id from stock_transactions t
+  where (t.verb = 'CREDIT' and t.amount_usd = on_this_day.amount
+      or t.verb = 'DEBIT' and t.amount_usd = -on_this_day.amount)
+    and abs(julianday(t.created_at) - julianday(on_this_day.credited_at)) * 86400 <= 1
+  order by t.id
+  limit 1
+)
+where credited_at is not null;
+
+create unique index on_this_day_stock_transaction_id on on_this_day(stock_transaction_id);
+
+alter table on_this_day drop column credited_at;
+`)
+			return err
+		},
 	}
 
 	db, err := migration.Open("sqlite", dbfile, migrations)

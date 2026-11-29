@@ -88,9 +88,9 @@ func (w *JobWorker) Work(ctx context.Context, job *river.Job[JobArgs]) error {
 	}
 	amount := run.Amount.Float64
 
-	// Step 3: pay, once. Marking and paying share a transaction, so either
-	// both happen or neither does.
-	if !run.CreditedAt.Valid && note.Nick.String != "" {
+	// Step 3: pay, once. The ledger row and the link to it share a
+	// transaction, so either both happen or neither does.
+	if !run.StockTransactionID.Valid && note.Nick.String != "" {
 		if err := credit(ctx, q, date, note.Nick.String, amount); err != nil {
 			return err
 		}
@@ -181,20 +181,24 @@ func credit(ctx context.Context, q *model.Queries, date, nick string, amount flo
 	defer func() { _ = tx.Rollback() }()
 	qtx := q.WithTx(tx)
 
-	n, err := qtx.MarkOnThisDayCredited(ctx, date)
-	if err != nil {
-		return fmt.Errorf("on this day: mark credited: %w", err)
-	}
-	if n == 0 {
-		return nil // already paid
-	}
+	var txnID int64
 	if amount < 0 {
-		err = stock.Debit(ctx, qtx, nick, -amount)
+		txnID, err = stock.Debit(ctx, qtx, nick, -amount)
 	} else {
-		err = stock.Credit(ctx, qtx, nick, amount)
+		txnID, err = stock.Credit(ctx, qtx, nick, amount)
 	}
 	if err != nil {
 		return fmt.Errorf("on this day: pay %s: %w", nick, err)
+	}
+	n, err := qtx.SetOnThisDayTransaction(ctx, model.SetOnThisDayTransactionParams{
+		StockTransactionID: sql.NullInt64{Int64: txnID, Valid: true},
+		Date:               date,
+	})
+	if err != nil {
+		return fmt.Errorf("on this day: link transaction: %w", err)
+	}
+	if n == 0 {
+		return nil // an earlier attempt already paid; the deferred rollback drops this payment
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("on this day: commit: %w", err)

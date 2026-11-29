@@ -112,6 +112,7 @@ CREATE TABLE on_this_day(
   date text not null primary key,
   note_id integer references notes,
   amount real,
-  credited_at datetime,
-  posted_at datetime
+  posted_at datetime,
+  stock_transaction_id integer references stock_transactions
 );
+CREATE UNIQUE INDEX on_this_day_stock_transaction_id on on_this_day(stock_transaction_id);

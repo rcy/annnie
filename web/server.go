@@ -656,6 +656,83 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 		})
 		r.Get("/", uploader.GetHandler)
 		r.Post("/uploads", uploader.PostHandler)
+
+		r.Get("/stocks", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/stonks", http.StatusSeeOther)
+		})
+
+		r.Get("/stonks", func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			q := model.New(db.DB)
+			nickFilter := r.URL.Query().Get("nick")
+
+			// Fetch snapshots for chart
+			snapshots, err := q.AllPortfolioSnapshots(ctx)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+
+			type chartPoint struct {
+				Date  string  `json:"date"`
+				Value float64 `json:"value"`
+			}
+			chartData := map[string][]chartPoint{}
+			for _, s := range snapshots {
+				chartData[s.Nick] = append(chartData[s.Nick], chartPoint{Date: s.Date, Value: s.Value})
+			}
+			chartJSON, _ := json.Marshal(chartData)
+
+			// Fetch transactions for table
+			var txns []model.StockTransaction
+			if nickFilter != "" {
+				txns, err = q.NickStockTransactions(ctx, nickFilter)
+				// Reverse to descending for table
+				for i, j := 0, len(txns)-1; i < j; i, j = i+1, j-1 {
+					txns[i], txns[j] = txns[j], txns[i]
+				}
+			} else {
+				txns, err = q.AllStockTransactions(ctx)
+			}
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+
+			// The on-this-day note behind each payout, by ledger row id.
+			noteRows, err := q.OnThisDayTransactionNotes(ctx)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			// Pointers, so that a missing entry is nil and the template's "with" skips it.
+			notes := map[int64]*model.OnThisDayTransactionNotesRow{}
+			for i := range noteRows {
+				notes[noteRows[i].StockTransactionID.Int64] = &noteRows[i]
+			}
+
+			tmpl, err := template.New("").Funcs(template.FuncMap{
+				"time": func(t time.Time) string {
+					return t.In(pacific).Format("2006-01-02 15:04")
+				},
+				"safeJS": func(s string) template.JS {
+					return template.JS(s)
+				},
+			}).Parse(stockTransactionsTemplateContent)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			err = tmpl.Execute(w, map[string]any{
+				"transactions": txns,
+				"notes":        notes,
+				"chartJSON":    string(chartJSON),
+			})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		})
 	})
 
 	backfiller := uploads.NewUploader(q, db.DB, b)
@@ -697,70 +774,6 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 		err = generatedImageTemplate.Execute(w, map[string]any{
 			"image":            image,
 			"absoluteImageURL": fmt.Sprintf("%s/images/%d.png", os.Getenv("ROOT_URL"), image.ID),
-		})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	})
-
-	r.Get("/stocks", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/stonks", http.StatusSeeOther)
-	})
-
-	r.Get("/stonks", func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
-		q := model.New(db.DB)
-		nickFilter := r.URL.Query().Get("nick")
-
-		// Fetch snapshots for chart
-		snapshots, err := q.AllPortfolioSnapshots(ctx)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-
-		type chartPoint struct {
-			Date  string  `json:"date"`
-			Value float64 `json:"value"`
-		}
-		chartData := map[string][]chartPoint{}
-		for _, s := range snapshots {
-			chartData[s.Nick] = append(chartData[s.Nick], chartPoint{Date: s.Date, Value: s.Value})
-		}
-		chartJSON, _ := json.Marshal(chartData)
-
-		// Fetch transactions for table
-		var txns []model.StockTransaction
-		if nickFilter != "" {
-			txns, err = q.NickStockTransactions(ctx, nickFilter)
-			// Reverse to descending for table
-			for i, j := 0, len(txns)-1; i < j; i, j = i+1, j-1 {
-				txns[i], txns[j] = txns[j], txns[i]
-			}
-		} else {
-			txns, err = q.AllStockTransactions(ctx)
-		}
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-
-		tmpl, err := template.New("").Funcs(template.FuncMap{
-			"time": func(t time.Time) string {
-				return t.In(pacific).Format("2006-01-02 15:04")
-			},
-			"safeJS": func(s string) template.JS {
-				return template.JS(s)
-			},
-		}).Parse(stockTransactionsTemplateContent)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		err = tmpl.Execute(w, map[string]any{
-			"transactions": txns,
-			"chartJSON":    string(chartJSON),
 		})
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

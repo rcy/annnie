@@ -174,7 +174,7 @@ func TestRetryAfterCreditOnlyPosts(t *testing.T) {
 	}
 }
 
-// If the credit insert fails, marking the run credited rolls back with it, so
+// If the credit insert fails, nothing is linked to the run, so
 // the retry pays.
 func TestFailedCreditRollsBackMark(t *testing.T) {
 	reset(t)
@@ -193,8 +193,8 @@ func TestFailedCreditRollsBackMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.CreditedAt.Valid {
-		t.Error("run marked credited although the credit failed")
+	if run.StockTransactionID.Valid {
+		t.Error("run linked to a transaction although the credit failed")
 	}
 	if len(r.msgs) != 0 {
 		t.Errorf("posted %d times, want 0", len(r.msgs))
@@ -208,5 +208,31 @@ func TestFailedCreditRollsBackMark(t *testing.T) {
 	}
 	if got := ledger(t, "alice"); len(got) != 1 || got[0] != "CREDIT 60" {
 		t.Errorf("ledger = %v, want [CREDIT 60]", got)
+	}
+}
+
+// The run links to the ledger row that paid it.
+func TestRunLinksToTransaction(t *testing.T) {
+	reset(t)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	addNote(t, "2024-11-28 12:00:00", "bob", "link", srv.URL)
+
+	w := &JobWorker{Privmsgf: (&recorder{}).privmsgf, Channel: "#test"}
+	if err := w.Work(context.Background(), job("2026-11-28", 1, 5)); err != nil {
+		t.Fatal(err)
+	}
+
+	var verb string
+	var amount float64
+	err := db.DB.QueryRow(`
+select t.verb, t.amount_usd from on_this_day d
+join stock_transactions t on t.id = d.stock_transaction_id
+where d.date = '2026-11-28'`).Scan(&verb, &amount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verb != "DEBIT" || amount != 20 {
+		t.Errorf("linked transaction = %s %g, want DEBIT 20", verb, amount)
 	}
 }

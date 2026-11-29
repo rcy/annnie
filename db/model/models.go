@@ -106,11 +106,11 @@ type Note struct {
 }
 
 type OnThisDay struct {
-	Date       string
-	NoteID     sql.NullInt64
-	Amount     sql.NullFloat64
-	CreditedAt sql.NullTime
-	PostedAt   sql.NullTime
+	Date               string
+	NoteID             sql.NullInt64
+	Amount             sql.NullFloat64
+	PostedAt           sql.NullTime
+	StockTransactionID sql.NullInt64
 }
 
 type PissLevel struct {

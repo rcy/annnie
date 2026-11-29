@@ -2,6 +2,7 @@ package onthisday
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -46,17 +47,18 @@ func job(date string, attempt, maxAttempts int) *river.Job[JobArgs] {
 	}
 }
 
-func credits(t *testing.T, nick string) []float64 {
+// ledger returns nick's transactions as "VERB amount", e.g. "DEBIT 20".
+func ledger(t *testing.T, nick string) []string {
 	t.Helper()
 	txns, err := model.New(db.DB).NickStockTransactions(context.Background(), nick)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var amounts []float64
+	var rows []string
 	for _, tx := range txns {
-		amounts = append(amounts, tx.AmountUsd)
+		rows = append(rows, fmt.Sprintf("%s %g", tx.Verb, tx.AmountUsd))
 	}
-	return amounts
+	return rows
 }
 
 func TestRerunPaysAndPostsOnce(t *testing.T) {
@@ -71,8 +73,8 @@ func TestRerunPaysAndPostsOnce(t *testing.T) {
 		}
 	}
 
-	if got := credits(t, "alice"); len(got) != 1 || got[0] != 60 {
-		t.Errorf("credits = %v, want [60]", got)
+	if got := ledger(t, "alice"); len(got) != 1 || got[0] != "CREDIT 60" {
+		t.Errorf("ledger = %v, want [CREDIT 60]", got)
 	}
 	if len(r.msgs) != 1 {
 		t.Errorf("posted %d times, want 1", len(r.msgs))
@@ -89,8 +91,8 @@ func TestDeadLinkDeducts(t *testing.T) {
 	if err := w.Work(context.Background(), job("2026-11-28", 1, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if got := credits(t, "bob"); len(got) != 1 || got[0] != -20 {
-		t.Errorf("credits = %v, want [-20]", got)
+	if got := ledger(t, "bob"); len(got) != 1 || got[0] != "DEBIT 20" {
+		t.Errorf("ledger = %v, want [DEBIT 20]", got)
 	}
 }
 
@@ -104,8 +106,8 @@ func TestLiveLinkCredits(t *testing.T) {
 	if err := w.Work(context.Background(), job("2026-11-28", 1, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if got := credits(t, "bob"); len(got) != 1 || got[0] != 20 {
-		t.Errorf("credits = %v, want [20]", got)
+	if got := ledger(t, "bob"); len(got) != 1 || got[0] != "CREDIT 20" {
+		t.Errorf("ledger = %v, want [CREDIT 20]", got)
 	}
 }
 
@@ -123,14 +125,14 @@ func TestUnreachableLinkRetriesThenDeducts(t *testing.T) {
 	if err := w.Work(context.Background(), job("2026-11-28", 1, 2)); err == nil {
 		t.Fatal("first attempt: want error")
 	}
-	if got := credits(t, "bob"); len(got) != 0 || len(r.msgs) != 0 {
-		t.Fatalf("after failed attempt: credits = %v, posts = %d; want none", got, len(r.msgs))
+	if got := ledger(t, "bob"); len(got) != 0 || len(r.msgs) != 0 {
+		t.Fatalf("after failed attempt: ledger = %v, posts = %d; want none", got, len(r.msgs))
 	}
 	if err := w.Work(context.Background(), job("2026-11-28", 2, 2)); err != nil {
 		t.Fatal(err)
 	}
-	if got := credits(t, "bob"); len(got) != 1 || got[0] != -20 {
-		t.Errorf("credits = %v, want [-20]", got)
+	if got := ledger(t, "bob"); len(got) != 1 || got[0] != "DEBIT 20" {
+		t.Errorf("ledger = %v, want [DEBIT 20]", got)
 	}
 }
 
@@ -164,8 +166,8 @@ func TestRetryAfterCreditOnlyPosts(t *testing.T) {
 	if err := w.Work(context.Background(), job("2026-11-28", 2, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if got := credits(t, "alice"); len(got) != 1 {
-		t.Errorf("credits = %v, want one", got)
+	if got := ledger(t, "alice"); len(got) != 1 {
+		t.Errorf("ledger = %v, want one row", got)
 	}
 	if len(r.msgs) != 2 {
 		t.Errorf("posted %d times, want 2 (the original and the retry)", len(r.msgs))
@@ -204,7 +206,7 @@ func TestFailedCreditRollsBackMark(t *testing.T) {
 	if err := w.Work(context.Background(), job("2026-11-28", 2, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if got := credits(t, "alice"); len(got) != 1 || got[0] != 60 {
-		t.Errorf("credits = %v, want [60]", got)
+	if got := ledger(t, "alice"); len(got) != 1 || got[0] != "CREDIT 60" {
+		t.Errorf("ledger = %v, want [CREDIT 60]", got)
 	}
 }

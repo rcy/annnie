@@ -21,3 +21,20 @@ func TestGrantsAreNotMarketGains(t *testing.T) {
 		t.Errorf("pnl: got %v, want 10", got)
 	}
 }
+
+func TestDebitsAreNotMarketLosses(t *testing.T) {
+	txns := []model.StockTransaction{
+		{Verb: "BUY", Symbol: "X", AmountUsd: 1000, Shares: 100, Price: 10},
+		{Verb: "DEBIT", AmountUsd: 10},
+	}
+
+	cash := cashBalance(txns)
+	if cash != -10 {
+		t.Errorf("cash: got %v, want -10", cash)
+	}
+
+	// the 100 shares are still worth $1000
+	if got := marketPnL(cash+1000, txns); got != 0 {
+		t.Errorf("pnl: got %v, want 0", got)
+	}
+}

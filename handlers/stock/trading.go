@@ -293,29 +293,47 @@ func cashBalance(txns []model.StockTransaction) float64 {
 			cash -= t.AmountUsd
 		case "SELL", "CREDIT":
 			cash += t.AmountUsd
+		case "DEBIT":
+			cash -= t.AmountUsd
 		}
 	}
 	return cash
 }
 
-// marketPnL returns the amount gained or lost on the market. Grants add to the
-// portfolio value, but are not market gains.
+// marketPnL returns the amount gained or lost on the market. Credits and debits
+// change the portfolio value, but are not market gains or losses.
 func marketPnL(portfolio float64, txns []model.StockTransaction) float64 {
 	pnl := portfolio - startingCash
 	for _, t := range txns {
-		if t.Verb == "CREDIT" {
+		switch t.Verb {
+		case "CREDIT":
 			pnl -= t.AmountUsd
+		case "DEBIT":
+			pnl += t.AmountUsd
 		}
 	}
 	return pnl
 }
 
-// Credit adds amount (negative to deduct) to nick's cash, using q so that it
-// can run inside a caller's transaction.
+// Credit adds amount to nick's cash, using q so that it can run inside a
+// caller's transaction.
 func Credit(ctx context.Context, q *model.Queries, nick string, amount float64) error {
 	return q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "CREDIT",
+		Symbol:    "",
+		AmountUsd: amount,
+		Shares:    0,
+		Price:     0,
+	})
+}
+
+// Debit takes amount (positive) from nick's cash, using q so that it can run
+// inside a caller's transaction. Cash may go negative.
+func Debit(ctx context.Context, q *model.Queries, nick string, amount float64) error {
+	return q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
+		Nick:      nick,
+		Verb:      "DEBIT",
 		Symbol:    "",
 		AmountUsd: amount,
 		Shares:    0,

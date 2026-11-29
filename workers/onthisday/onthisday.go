@@ -188,8 +188,13 @@ func credit(ctx context.Context, q *model.Queries, date, nick string, amount flo
 	if n == 0 {
 		return nil // already paid
 	}
-	if err := stock.Credit(ctx, qtx, nick, amount); err != nil {
-		return fmt.Errorf("on this day: credit %s: %w", nick, err)
+	if amount < 0 {
+		err = stock.Debit(ctx, qtx, nick, -amount)
+	} else {
+		err = stock.Credit(ctx, qtx, nick, amount)
+	}
+	if err != nil {
+		return fmt.Errorf("on this day: pay %s: %w", nick, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("on this day: commit: %w", err)

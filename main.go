@@ -87,7 +87,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	snapshotSchedule, err := appriver.Cron("0 15 13 * * 1,2,3,4,5", vancouver)
+	snapshotSchedule, err := appriver.Cron("0 30 15 * * *", vancouver)
 	if err != nil {
 		log.Fatal(err)
 	}

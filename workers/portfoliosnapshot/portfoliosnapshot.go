@@ -18,9 +18,10 @@ type JobArgs struct {
 func (JobArgs) Kind() string { return "portfolio_snapshot" }
 
 // InsertOpts allows 12 attempts. River waits about n^4 seconds after the nth
-// failure, so retries span roughly 11 hours. The job runs just after the US
-// market close (13:00 Vancouver), and the fetched price stays at the close
-// until the next open (6:30), so every retry still records the right value.
+// failure, so retries span roughly 11 hours. The job runs at 15:30 Vancouver,
+// after the US market close (13:00) and after the on-this-day payout, and the
+// fetched price stays at the close until the next open (6:30), so every retry
+// still records the right value.
 func (JobArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 12}
 }

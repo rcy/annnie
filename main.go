@@ -15,6 +15,7 @@ import (
 	"goirc/web"
 	"goirc/workers/linkog"
 	"goirc/workers/noop"
+	"goirc/workers/onthisday"
 	"goirc/workers/portfoliosnapshot"
 	"log"
 	"os"
@@ -80,6 +81,7 @@ func main() {
 	river.AddWorker(workers, &noop.JobWorker{})
 	river.AddWorker(workers, &portfoliosnapshot.JobWorker{})
 	river.AddWorker(workers, &linkog.JobWorker{Privmsgf: b.MakePrivmsgf()})
+	river.AddWorker(workers, &onthisday.JobWorker{Privmsgf: b.MakePrivmsgf(), Channel: b.Channel})
 
 	vancouver, err := time.LoadLocation("America/Los_Angeles")
 	if err != nil {
@@ -90,8 +92,14 @@ func main() {
 		log.Fatal(err)
 	}
 
+	onThisDaySchedule, err := appriver.Cron("16 14 15 * * 0,1,2,3,4,5,6", vancouver)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	riverClient, err := appriver.New(dataDir, workers,
 		portfoliosnapshot.PeriodicJob(snapshotSchedule, vancouver),
+		onthisday.PeriodicJob(onThisDaySchedule, vancouver),
 	)
 	if err != nil {
 		log.Fatal(err)

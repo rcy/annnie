@@ -105,6 +105,14 @@ type Note struct {
 	OgImage       sql.NullString
 }
 
+type OnThisDay struct {
+	Date       string
+	NoteID     sql.NullInt64
+	Amount     sql.NullFloat64
+	CreditedAt sql.NullTime
+	PostedAt   sql.NullTime
+}
+
 type PissLevel struct {
 	ID        int64
 	CreatedAt time.Time

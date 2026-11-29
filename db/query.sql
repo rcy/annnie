@@ -56,12 +56,13 @@ select * from notes where target = ? and created_at > ? order by created_at asc 
 -- name: CreateGeneratedImage :one
 insert into generated_images(filename, prompt, revised_prompt) values(?,?,?) returning *;
 
--- name: RandomHistoricalTodayNote :one
+-- name: RandomHistoricalNote :one
+-- A random note from the given month and day (MM-DD) in a year before the given year (YYYY).
 select * from notes
 where
-  strftime('%m-%d', created_at) = strftime('%m-%d', 'now')
+  strftime('%m-%d', created_at) = cast(sqlc.arg(month_day) as text)
 and
-  strftime('%Y', created_at) != strftime('%Y', 'now')
+  strftime('%Y', created_at) < cast(sqlc.arg(year) as text)
 order by random()
 limit 1;
 
@@ -186,3 +187,18 @@ select * from portfolio_snapshots order by date asc, nick asc;
 
 -- name: DistinctStockNicks :many
 select distinct nick from stock_transactions;
+
+-- name: OnThisDayRun :one
+select * from on_this_day where date = ?;
+
+-- name: InsertOnThisDayRun :exec
+insert into on_this_day(date, note_id) values(?, ?) on conflict(date) do nothing;
+
+-- name: SetOnThisDayAmount :exec
+update on_this_day set amount = ? where date = ? and amount is null;
+
+-- name: MarkOnThisDayCredited :execrows
+update on_this_day set credited_at = current_timestamp where date = ? and credited_at is null;
+
+-- name: MarkOnThisDayPosted :exec
+update on_this_day set posted_at = current_timestamp where date = ? and posted_at is null;

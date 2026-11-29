@@ -310,8 +310,9 @@ func marketPnL(portfolio float64, txns []model.StockTransaction) float64 {
 	return pnl
 }
 
-func Credit(ctx context.Context, nick string, amount float64) error {
-	q := model.New(db.DB)
+// Credit adds amount (negative to deduct) to nick's cash, using q so that it
+// can run inside a caller's transaction.
+func Credit(ctx context.Context, q *model.Queries, nick string, amount float64) error {
 	return q.InsertStockTransaction(ctx, model.InsertStockTransactionParams{
 		Nick:      nick,
 		Verb:      "CREDIT",

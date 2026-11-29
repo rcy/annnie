@@ -369,6 +369,19 @@ create table portfolio_snapshots(
 `)
 			return err
 		},
+		func(tx migration.LimitedTx) error {
+			log.Println("MIGRATE: add on_this_day table")
+			_, err := tx.Exec(`
+create table on_this_day(
+  date text not null primary key,
+  note_id integer references notes,
+  amount real,
+  credited_at datetime,
+  posted_at datetime
+);
+`)
+			return err
+		},
 	}
 
 	db, err := migration.Open("sqlite", dbfile, migrations)

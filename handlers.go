@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"goirc/bot"
 	"goirc/db/model"
@@ -45,8 +43,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/robfig/cron"
 )
 
 func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
@@ -122,41 +118,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Repeat(10*time.Second, handlers.DoRemind)
 	b.IdleRepeatAfterReset(8*time.Hour, handlers.POM)
 
-	vancouver, err := time.LoadLocation("America/Los_Angeles")
-	if err != nil {
-		panic(err)
-	}
-
 	q := model.New(db.DB.DB)
-
-	c := cron.NewWithLocation(vancouver)
-	err = c.AddFunc("16 14 15 * * 0,1,2,3,4,5,6", func() {
-		note, err := q.RandomHistoricalTodayNote(context.TODO())
-		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return
-			}
-			b.Conn.Privmsg(b.Channel, err.Error())
-			return
-		}
-
-		var reward string
-		amount := float64(10 * (time.Now().Year() - note.CreatedAt.Year()))
-		if note.Nick.String != "" {
-			if err := stock.Credit(context.TODO(), note.Nick.String, amount); err != nil {
-				log.Printf("on this day: credit %s: %v", note.Nick.String, err)
-			} else {
-				reward = fmt.Sprintf(" (+$%.0f)", amount)
-			}
-		}
-
-		b.Conn.Privmsgf(b.Channel, "on this day in %d, %s posted: %s%s", note.CreatedAt.Year(), note.Nick.String, note.Text.String, reward)
-	})
-	if err != nil {
-		panic(err)
-	}
-
-	c.Start()
 
 	b.Handle(`^!mcp\b`, mcp.Handle)
 	b.Handle(`^!help`, func(params responder.Responder) error {

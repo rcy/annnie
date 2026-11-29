@@ -108,3 +108,10 @@ CREATE TABLE portfolio_snapshots(
   value real not null,
   unique(date, nick)
 );
+CREATE TABLE on_this_day(
+  date text not null primary key,
+  note_id integer references notes,
+  amount real,
+  credited_at datetime,
+  posted_at datetime
+);

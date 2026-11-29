@@ -33,15 +33,22 @@ The UI is mounted at `/river`. Candidates below are in priority order.
   succeeds, which may be much later, or never comes if every attempt fails.
 - **Status:** done.
 
-## 3. "On this day" (daily 14:15:16 Vancouver)
+## 3. "On this day" (daily 15:14:16 Vancouver)
 
-- **Is:** `robfig/cron` entry in `handlers.go`. Picks a random note from this
-  day in a past year, credits the author with `stock.Credit`, posts to the channel.
-- **Plan:** River periodic job. Removing it drops the last use of `robfig/cron`.
-- **Watch out:** not idempotent. A retry after a partial failure could pay or
-  post twice. Make it record that it ran for the day (or split pay and post
-  into separate steps) before allowing retries. The worker needs the `*bot.Bot`
-  to post.
+- **Was:** `robfig/cron` entry in `handlers.go`. Picked a random note from this
+  day in a past year, credited the author with `stock.Credit`, posted to the channel.
+- **Now:** River periodic job `on_this_day` (`workers/onthisday`). If the note
+  is a link, the worker GETs it first (15s timeout); a non-2xx response or a
+  failed request deducts the amount instead of crediting it.
+- **Notes:** each day's run is recorded in the `on_this_day` table (keyed by the
+  date in the job args), one column per step: note picked, amount decided,
+  credited, posted. A retry skips finished steps, so it reuses the same note
+  and amount. Marking credited and inserting the credit share a transaction,
+  so it can't pay twice. The IRC post can't join that transaction: a crash
+  between sending and marking it could post twice. An unreachable link fails
+  the attempt (5 attempts, about 6 minutes) and counts as dead on the last
+  one. `robfig/cron` is still used, but only by `river.Cron` to parse schedules.
+- **Status:** done.
 
 ## 4. Reminders
 

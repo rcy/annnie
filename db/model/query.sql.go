@@ -566,6 +566,20 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 	return i, err
 }
 
+const insertOnThisDayRun = `-- name: InsertOnThisDayRun :exec
+insert into on_this_day(date, note_id) values(?, ?) on conflict(date) do nothing
+`
+
+type InsertOnThisDayRunParams struct {
+	Date   string
+	NoteID sql.NullInt64
+}
+
+func (q *Queries) InsertOnThisDayRun(ctx context.Context, arg InsertOnThisDayRunParams) error {
+	_, err := q.db.ExecContext(ctx, insertOnThisDayRun, arg.Date, arg.NoteID)
+	return err
+}
+
 const insertStockTransaction = `-- name: InsertStockTransaction :exec
 insert into stock_transactions(nick, verb, symbol, amount_usd, shares, price) values(?, ?, ?, ?, ?, ?)
 `
@@ -1011,6 +1025,27 @@ func (q *Queries) MarkAnonymousNoteDelivered(ctx context.Context, arg MarkAnonym
 	return i, err
 }
 
+const markOnThisDayCredited = `-- name: MarkOnThisDayCredited :execrows
+update on_this_day set credited_at = current_timestamp where date = ? and credited_at is null
+`
+
+func (q *Queries) MarkOnThisDayCredited(ctx context.Context, date string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markOnThisDayCredited, date)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const markOnThisDayPosted = `-- name: MarkOnThisDayPosted :exec
+update on_this_day set posted_at = current_timestamp where date = ? and posted_at is null
+`
+
+func (q *Queries) MarkOnThisDayPosted(ctx context.Context, date string) error {
+	_, err := q.db.ExecContext(ctx, markOnThisDayPosted, date)
+	return err
+}
+
 const nickBySession = `-- name: NickBySession :one
 select id, created_at, nick, session from nick_sessions where session = ?
 `
@@ -1278,18 +1313,41 @@ func (q *Queries) NotesBetween(ctx context.Context, arg NotesBetweenParams) ([]N
 	return items, nil
 }
 
-const randomHistoricalTodayNote = `-- name: RandomHistoricalTodayNote :one
+const onThisDayRun = `-- name: OnThisDayRun :one
+select date, note_id, amount, credited_at, posted_at from on_this_day where date = ?
+`
+
+func (q *Queries) OnThisDayRun(ctx context.Context, date string) (OnThisDay, error) {
+	row := q.db.QueryRowContext(ctx, onThisDayRun, date)
+	var i OnThisDay
+	err := row.Scan(
+		&i.Date,
+		&i.NoteID,
+		&i.Amount,
+		&i.CreditedAt,
+		&i.PostedAt,
+	)
+	return i, err
+}
+
+const randomHistoricalNote = `-- name: RandomHistoricalNote :one
 select id, created_at, nick, text, kind, target, anon, og_title, og_description, og_image from notes
 where
-  strftime('%m-%d', created_at) = strftime('%m-%d', 'now')
+  strftime('%m-%d', created_at) = cast(?1 as text)
 and
-  strftime('%Y', created_at) != strftime('%Y', 'now')
+  strftime('%Y', created_at) < cast(?2 as text)
 order by random()
 limit 1
 `
 
-func (q *Queries) RandomHistoricalTodayNote(ctx context.Context) (Note, error) {
-	row := q.db.QueryRowContext(ctx, randomHistoricalTodayNote)
+type RandomHistoricalNoteParams struct {
+	MonthDay string
+	Year     string
+}
+
+// A random note from the given month and day (MM-DD) in a year before the given year (YYYY).
+func (q *Queries) RandomHistoricalNote(ctx context.Context, arg RandomHistoricalNoteParams) (Note, error) {
+	row := q.db.QueryRowContext(ctx, randomHistoricalNote, arg.MonthDay, arg.Year)
 	var i Note
 	err := row.Scan(
 		&i.ID,
@@ -1319,6 +1377,20 @@ type SetConfigParams struct {
 
 func (q *Queries) SetConfig(ctx context.Context, arg SetConfigParams) error {
 	_, err := q.db.ExecContext(ctx, setConfig, arg.Key, arg.Value, arg.Nick)
+	return err
+}
+
+const setOnThisDayAmount = `-- name: SetOnThisDayAmount :exec
+update on_this_day set amount = ? where date = ? and amount is null
+`
+
+type SetOnThisDayAmountParams struct {
+	Amount sql.NullFloat64
+	Date   string
+}
+
+func (q *Queries) SetOnThisDayAmount(ctx context.Context, arg SetOnThisDayAmountParams) error {
+	_, err := q.db.ExecContext(ctx, setOnThisDayAmount, arg.Amount, arg.Date)
 	return err
 }
 

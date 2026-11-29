@@ -77,3 +77,19 @@ func TestRealizedGains(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestLotOf(t *testing.T) {
+	for _, tc := range []struct {
+		txn  model.StockTransaction
+		want int64
+	}{
+		{model.StockTransaction{ID: 7, Verb: "BUY"}, 7},
+		{model.StockTransaction{ID: 8, Verb: "SELL", LotID: sql.NullInt64{Int64: 7, Valid: true}}, 7},
+		{model.StockTransaction{ID: 9, Verb: "SELL"}, 0},
+		{model.StockTransaction{ID: 10, Verb: "CREDIT"}, 0},
+	} {
+		if got := LotOf(tc.txn); got != tc.want {
+			t.Errorf("LotOf(%s %d) = %d, want %d", tc.txn.Verb, tc.txn.ID, got, tc.want)
+		}
+	}
+}

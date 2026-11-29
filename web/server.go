@@ -667,6 +667,15 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 			ctx := r.Context()
 			q := model.New(db.DB)
 			nickFilter := r.URL.Query().Get("nick")
+			var lotFilter int64 // 0 for every lot
+			if s := r.URL.Query().Get("lot"); s != "" {
+				var err error
+				lotFilter, err = strconv.ParseInt(s, 10, 64)
+				if err != nil || lotFilter <= 0 {
+					http.Error(w, "bad lot: "+s, http.StatusBadRequest)
+					return
+				}
+			}
 
 			// Fetch snapshots for chart
 			snapshots, err := q.AllPortfolioSnapshots(ctx)
@@ -722,6 +731,18 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 				gains[id] = &gainCell{Amount: gain}
 			}
 
+			// Show only one lot's buy and sells, if asked. This comes after the
+			// gains, which need the lot's buy.
+			if lotFilter != 0 {
+				var inLot []model.StockTransaction
+				for _, t := range txns {
+					if stock.LotOf(t) == lotFilter {
+						inLot = append(inLot, t)
+					}
+				}
+				txns = inLot
+			}
+
 			tmpl, err := template.New("").Funcs(template.FuncMap{
 				"time": func(t time.Time) string {
 					return t.In(pacific).Format("2006-01-02 15:04")
@@ -730,6 +751,7 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 					return template.JS(s)
 				},
 				"abs": math.Abs,
+				"lot": stock.LotOf,
 			}).Parse(stockTransactionsTemplateContent)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -739,6 +761,8 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 				"transactions": txns,
 				"notes":        notes,
 				"gains":        gains,
+				"nick":         nickFilter,
+				"lot":          lotFilter,
 				"chartJSON":    string(chartJSON),
 			})
 			if err != nil {

@@ -419,3 +419,15 @@ func RealizedGains(txns []model.StockTransaction) map[int64]float64 {
 	}
 	return gains
 }
+
+// LotOf returns the lot a transaction belongs to: a BUY is its own lot, and a
+// SELL belongs to the BUY it came from. It returns 0 for anything else.
+func LotOf(t model.StockTransaction) int64 {
+	switch {
+	case t.Verb == "BUY":
+		return t.ID
+	case t.Verb == "SELL" && t.LotID.Valid:
+		return t.LotID.Int64
+	}
+	return 0
+}

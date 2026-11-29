@@ -3,6 +3,7 @@
     <title>stonks</title>
     <meta name="robots" content="noindex,nofollow">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"></script>
     <style>
       body { font-family: monospace; }
       table { border-collapse: collapse; }
@@ -13,6 +14,8 @@
       .right { text-align: right; }
       .note { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #chart-container { max-width: 800px; margin-bottom: 24px; }
+      .filter { background: #fff6cc; padding: 4px 8px; display: inline-block; }
+      #ledger tr:hover td { background: #ffe680; }
     </style>
   </head>
   <body>
@@ -20,7 +23,14 @@
     <div id="chart-container">
       <canvas id="networth"></canvas>
     </div>
-    <table>
+    {{/* Lot links swap just this section, fetched from the same page, and
+         update the URL, so filtering doesn't reload the page. */}}
+    <div id="ledger-section" hx-target="#ledger-section" hx-select="#ledger-section" hx-swap="outerHTML" hx-push-url="true">
+    {{if .lot}}
+    {{$all := "?"}}{{if .nick}}{{$all = printf "?nick=%s" (urlquery .nick)}}{{end}}
+    <p class="filter">showing lot {{.lot}} only · <a href="{{$all}}" hx-get="{{$all}}">show all</a></p>
+    {{end}}
+    <table id="ledger">
       <tr>
         <th>date</th>
         <th>nick</th>
@@ -44,12 +54,13 @@
         <td class="right">{{if or (eq .Verb "BUY") (eq .Verb "SELL")}}{{printf "%.4g" .Shares}}{{end}}</td>
         <td class="right">{{if or (eq .Verb "BUY") (eq .Verb "SELL")}}${{printf "%.2f" .Price}}{{end}}</td>
         {{/* the lot a row belongs to: a BUY is its own lot, a SELL names the BUY it came from */}}
-        <td class="right">{{if eq .Verb "BUY"}}{{.ID}}{{else if .LotID.Valid}}{{.LotID.Int64}}{{end}}</td>
+        <td class="right">{{with lot .}}{{$only := printf "?lot=%d" .}}{{if $.nick}}{{$only = printf "?nick=%s&lot=%d" (urlquery $.nick) .}}{{end}}<a href="{{$only}}" hx-get="{{$only}}" title="show only lot {{.}}">{{.}}</a>{{end}}</td>
         {{with index $.gains .ID}}{{if eq .Amount 0.0}}<td class="right">$0.00</td>{{else}}<td class="right {{if lt .Amount 0.0}}out{{else}}in{{end}}">{{if lt .Amount 0.0}}-{{else}}+{{end}}${{printf "%.2f" (abs .Amount)}}</td>{{end}}{{else}}<td></td>{{end}}
         <td class="note">{{with index $.notes .ID}}{{if eq .Kind "link"}}<a href="{{.Text.String}}" rel="noopener noreferrer nofollow">{{.Text.String}}</a>{{else}}<a href="/note/{{.NoteID}}">note {{.NoteID}}</a>{{end}}{{end}}</td>
       </tr>
       {{end}}
     </table>
+    </div>
     <script>
       const data = {{safeJS .chartJSON}};
       const colors = [

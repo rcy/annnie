@@ -23,6 +23,10 @@ func Fetch(ctx context.Context, rawURL string) (Data, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
+	if id := youtubeVideoID(rawURL); id != "" {
+		return fetchYouTube(ctx, id)
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return Data{}, err

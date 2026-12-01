@@ -12,7 +12,6 @@
       .in { color: green; }
       .out { color: red; }
       .right { text-align: right; }
-      .note { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #chart-container { max-width: 800px; margin-bottom: 24px; }
       .filter { background: #fff6cc; padding: 4px 8px; display: inline-block; }
       #ledger tr:hover td { background: #ffe680; }
@@ -56,7 +55,7 @@
         {{/* signed by its effect on cash: BUY and DEBIT take money out */}}
         {{if or (eq .Verb "BUY") (eq .Verb "DEBIT")}}<td class="right out">-${{printf "%.0f" .AmountUsd}}</td>{{else}}<td class="right in">+${{printf "%.0f" .AmountUsd}}</td>{{end}}
         {{with index $.gains .ID}}{{if eq .Amount 0.0}}<td class="right">$0.00</td>{{else}}<td class="right {{if lt .Amount 0.0}}out{{else}}in{{end}}">{{if lt .Amount 0.0}}-{{else}}+{{end}}${{printf "%.2f" (abs .Amount)}}</td>{{end}}{{else}}<td></td>{{end}}
-        <td class="note">{{with index $.notes .ID}}{{if eq .Kind "link"}}<a href="{{.Text.String}}" rel="noopener noreferrer nofollow">{{.Text.String}}</a>{{else}}<a href="/note/{{.NoteID}}">note {{.NoteID}}</a>{{end}}{{end}}</td>
+        <td>{{with index $.notes .ID}}{{if eq .Kind "link"}}<a href="{{.Text.String}}" rel="noopener noreferrer nofollow">{{.Text.String}}</a>{{else}}{{.Text.String}}{{end}}{{end}}</td>
       </tr>
       {{end}}
     </table>

@@ -83,7 +83,7 @@ func main() {
 	river.AddWorker(workers, &linkog.JobWorker{Privmsgf: b.MakePrivmsgf()})
 	river.AddWorker(workers, &onthisday.JobWorker{Privmsgf: b.MakePrivmsgf(), Channel: b.Channel})
 
-	vancouver, err := time.LoadLocation("America/Los_Angeles")
+	vancouver, err := time.LoadLocation("America/Vancouver")
 	if err != nil {
 		log.Fatal(err)
 	}

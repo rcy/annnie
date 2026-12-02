@@ -142,7 +142,7 @@ func Connect(es *evoke.Service, nick string, channel string, server string, sasl
 	bot.Conn.VerboseCallbackHandler = false
 	bot.Conn.Debug = false
 	bot.Conn.UseTLS = true
-	bot.Conn.UseSASL = false
+	bot.Conn.UseSASL = true
 	bot.Conn.SASLLogin = saslLogin
 	bot.Conn.SASLPassword = saslPassword
 	bot.Conn.TLSConfig = &tls.Config{InsecureSkipVerify: true}
@@ -454,7 +454,7 @@ func (bot *Bot) greetNewUser(ctx context.Context, channel string, nick string) e
 	// First time seeing this nick
 	time.Sleep(3 * time.Second)
 
-	location, _ := time.LoadLocation("America/Los_Angeles")
+	location, _ := time.LoadLocation("America/Vancouver")
 	today := strings.ToLower(time.Now().In(location).Format("Jan/02"))
 	nationalDay, _ := day.GetEvent(today)
 	dayClause := ""

@@ -32,7 +32,7 @@ func getNickLocation(ctx context.Context, nick string) (*time.Location, error) {
 	var tz string
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			tz = "America/Los_Angeles"
+			tz = "America/Vancouver"
 		} else {
 			return nil, fmt.Errorf("GetNickTimezone: %w", err)
 		}

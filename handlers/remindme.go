@@ -23,7 +23,7 @@ func RemindMe(params responder.Responder) error {
 	nickTimezone, err := q.GetNickTimezone(context.TODO(), params.Nick())
 	var tz string
 	if err != nil {
-		tz = "America/Los_Angeles"
+		tz = "America/Vancouver"
 	} else {
 		tz = nickTimezone.Tz
 	}

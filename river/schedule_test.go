@@ -6,7 +6,7 @@ import (
 )
 
 func TestCronUsesLocation(t *testing.T) {
-	vancouver, err := time.LoadLocation("America/Los_Angeles")
+	vancouver, err := time.LoadLocation("America/Vancouver")
 	if err != nil {
 		t.Fatal(err)
 	}

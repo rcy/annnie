@@ -31,7 +31,7 @@ func (s *stack) Pop() (string, bool) {
 var dayDays = make(map[string]*stack)
 
 func NationalDay(params responder.Responder) error {
-	location, err := time.LoadLocation("America/Los_Angeles")
+	location, err := time.LoadLocation("America/Vancouver")
 	if err != nil {
 		return err
 	}

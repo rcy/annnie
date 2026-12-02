@@ -81,7 +81,7 @@ var pacific = func(name string) *time.Location {
 		log.Fatal(err)
 	}
 	return result
-}("America/Los_Angeles")
+}("America/Vancouver")
 
 const sessionCookieKey = "annie.session"
 

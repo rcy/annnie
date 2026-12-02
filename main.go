@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/rcy/evoke"
 	"github.com/riverqueue/river"
@@ -37,6 +38,12 @@ func main() {
 		}
 		return
 	}
+
+	vancouver, err := time.LoadLocation("America/Vancouver")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("*** TIME IN VANCOUVER IS %s", time.Now().In(vancouver).Format(time.RFC1123))
 
 	evokeFile, ok := os.LookupEnv("EVOKE_DB")
 	if !ok {
@@ -83,10 +90,6 @@ func main() {
 	river.AddWorker(workers, &linkog.JobWorker{Privmsgf: b.MakePrivmsgf()})
 	river.AddWorker(workers, &onthisday.JobWorker{Privmsgf: b.MakePrivmsgf(), Channel: b.Channel})
 
-	vancouver, err := time.LoadLocation("America/Vancouver")
-	if err != nil {
-		log.Fatal(err)
-	}
 	snapshotSchedule, err := appriver.Cron("0 30 15 * * *", vancouver)
 	if err != nil {
 		log.Fatal(err)

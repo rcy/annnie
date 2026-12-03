@@ -25,6 +25,7 @@ var (
 type game struct {
 	answer  string
 	guesses int
+	keys    map[byte]byte // best mark seen per letter, for the keyboard
 }
 
 func init() {
@@ -44,7 +45,7 @@ func Start(params responder.Responder) error {
 		return nil
 	}
 
-	g := &game{answer: words[rand.IntN(len(words))]}
+	g := &game{answer: words[rand.IntN(len(words))], keys: map[byte]byte{}}
 	games[params.Target()] = g
 	params.Privmsgf(params.Target(), "wordle started! guess a 5 letter word")
 	log.Printf("wordle answer for %s: %s", params.Target(), g.answer)
@@ -73,7 +74,9 @@ func Guess(params responder.Responder) error {
 	}
 
 	g.guesses++
-	params.Privmsgf(params.Target(), "%s", Render(guess, Score(guess, g.answer)))
+	score := Score(guess, g.answer)
+	UpdateKeys(g.keys, guess, score)
+	params.Privmsgf(params.Target(), "%s (%s)", Render(guess, score), Keyboard(g.keys))
 
 	if guess == g.answer {
 		params.Privmsgf(params.Target(), "%s wins! the word was %s (%d guesses)", params.Nick(), strings.ToUpper(g.answer), g.guesses)
@@ -86,18 +89,46 @@ func Guess(params responder.Responder) error {
 var tileColors = map[byte]string{
 	'g': "\x0300,03", // white on green
 	'y': "\x0301,08", // black on yellow
-	'-': "\x0300,14", // white on grey
+	'-': "\x0301,14", // black on grey
 }
 
-// Render returns the guess as colored mIRC letter tiles. Each letter is
-// opened with its color code and closed with a bare \x03, since some
-// clients treat color codes as on/off toggles rather than switches.
+// colorize wraps s in the color for mark. Each letter is opened with its
+// color code and closed with a bare \x03, since some clients treat color
+// codes as on/off toggles rather than switches. Unknown marks are left plain.
+func colorize(s string, mark byte) string {
+	color, ok := tileColors[mark]
+	if !ok {
+		return s
+	}
+	return color + s + "\x03"
+}
+
+// Render returns the guess as colored mIRC letter tiles.
 func Render(guess, score string) string {
 	var b strings.Builder
 	for i := range 5 {
-		b.WriteString(tileColors[score[i]])
-		b.WriteString(strings.ToUpper(guess[i : i+1]))
-		b.WriteString("\x03")
+		b.WriteString(colorize(strings.ToUpper(guess[i:i+1]), score[i]))
+	}
+	return b.String()
+}
+
+var markRank = map[byte]int{'-': 1, 'y': 2, 'g': 3}
+
+// UpdateKeys records the best mark seen for each guessed letter, like the
+// wordle keyboard: green beats yellow beats gray.
+func UpdateKeys(keys map[byte]byte, guess, score string) {
+	for i := range 5 {
+		if markRank[score[i]] > markRank[keys[guess[i]]] {
+			keys[guess[i]] = score[i]
+		}
+	}
+}
+
+// Keyboard returns a-z colored by keys; unguessed letters are uncolored.
+func Keyboard(keys map[byte]byte) string {
+	var b strings.Builder
+	for c := byte('a'); c <= 'z'; c++ {
+		b.WriteString(colorize(string(c), keys[c]))
 	}
 	return b.String()
 }

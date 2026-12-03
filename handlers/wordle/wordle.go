@@ -43,7 +43,8 @@ func Start(params responder.Responder) error {
 		return nil
 	}
 
-	games[params.Target()] = &game{answer: words[rand.IntN(len(words))]}
+	g := &game{answer: words[rand.IntN(len(words))]}
+	games[params.Target()] = g
 	params.Privmsgf(params.Target(), "wordle started! guess a 5 letter word")
 	return nil
 }
@@ -70,7 +71,7 @@ func Guess(params responder.Responder) error {
 	}
 
 	g.guesses++
-	params.Privmsgf(params.Target(), "%s: %s %s", params.Nick(), guess, Score(guess, g.answer))
+	params.Privmsgf(params.Target(), "%s: %s", params.Nick(), Render(guess, Score(guess, g.answer)))
 
 	if guess == g.answer {
 		params.Privmsgf(params.Target(), "%s wins! the word was %s (%d guesses)", params.Nick(), strings.ToUpper(g.answer), g.guesses)
@@ -79,31 +80,48 @@ func Guess(params responder.Responder) error {
 	return nil
 }
 
-const (
-	green  = "🟩"
-	yellow = "🟨"
-	gray   = "⬛"
-)
+// mIRC color codes ("\x03FG,BG") for each tile, wordle style.
+var tileColors = map[byte]string{
+	'g': "\x0300,03", // white on green
+	'y': "\x0301,08", // black on yellow
+	'-': "\x0300,14", // white on grey
+}
 
-// Score returns the emoji row for guess against answer, handling repeated
-// letters per standard wordle rules: greens first, then yellows consume
-// remaining unmatched answer letters left to right.
+// Render returns the guess as colored mIRC letter tiles.
+func Render(guess, score string) string {
+	var b strings.Builder
+	for i := range 5 {
+		// some clients treat a repeated identical color code as a toggle,
+		// so only emit a code when the color changes
+		if i == 0 || score[i] != score[i-1] {
+			b.WriteString(tileColors[score[i]])
+		}
+		b.WriteString(strings.ToUpper(guess[i : i+1]))
+	}
+	b.WriteString("\x0f") // reset formatting
+	return b.String()
+}
+
+// Score returns a 5 char pattern for guess against answer: 'g' green,
+// 'y' yellow, '-' gray. Repeated letters follow standard wordle rules:
+// greens first, then yellows consume remaining unmatched answer letters
+// left to right.
 func Score(guess, answer string) string {
-	result := [5]string{gray, gray, gray, gray, gray}
+	result := []byte("-----")
 	remaining := map[byte]int{}
 
 	for i := range 5 {
 		if guess[i] == answer[i] {
-			result[i] = green
+			result[i] = 'g'
 		} else {
 			remaining[answer[i]]++
 		}
 	}
 	for i := range 5 {
-		if result[i] != green && remaining[guess[i]] > 0 {
-			result[i] = yellow
+		if result[i] != 'g' && remaining[guess[i]] > 0 {
+			result[i] = 'y'
 			remaining[guess[i]]--
 		}
 	}
-	return strings.Join(result[:], "")
+	return string(result)
 }

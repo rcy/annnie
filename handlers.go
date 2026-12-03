@@ -115,8 +115,18 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`(https?://\S+)`, handlers.Link(jobs))
 	b.Handle(`\b69[^0-9]*\b`, handlers.Nice)
 	b.Handle(`\bsixty.?nine\b`, handlers.Nice)
+	// 5 letter words are wordle guesses while a game is running; otherwise
+	// let a lone "night" fall through to bedtime
+	b.Handle(`^\s*([A-Za-z]{5})\s*$`, func(params responder.Responder) error {
+		if wordle.Active(params.Target()) {
+			return wordle.Guess(params)
+		}
+		if strings.Contains(params.Msg(), "night") {
+			return bedtime.Handle(params)
+		}
+		return nil
+	})
 	b.Handle(`night`, bedtime.Handle)
-	b.Handle(`^\s*([A-Za-z]{5})\s*$`, wordle.Guess)
 
 	b.Repeat(10*time.Second, handlers.DoRemind)
 	b.IdleRepeatAfterReset(8*time.Hour, handlers.POM)

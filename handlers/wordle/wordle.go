@@ -3,6 +3,7 @@ package wordle
 
 import (
 	_ "embed"
+	"log"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -46,6 +47,7 @@ func Start(params responder.Responder) error {
 	g := &game{answer: words[rand.IntN(len(words))]}
 	games[params.Target()] = g
 	params.Privmsgf(params.Target(), "wordle started! guess a 5 letter word")
+	log.Printf("wordle answer for %s: %s", params.Target(), g.answer)
 	return nil
 }
 

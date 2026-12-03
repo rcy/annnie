@@ -33,6 +33,7 @@ import (
 	"goirc/handlers/tts"
 	"goirc/handlers/tz"
 	"goirc/handlers/weather"
+	"goirc/handlers/wordle"
 	"goirc/handlers/xkcd"
 	"goirc/internal/responder"
 	db "goirc/model"
@@ -98,6 +99,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!track (.+)$`, track.Handle)
 	b.Handle(`^!piss$`, piss.Handle)
 	b.Handle(`^!balance$`, handlers.Balance)
+	b.Handle(`^!wordle$`, wordle.Start)
 
 	b.Handle(`^!buy (\S+) (\d+)$`, stock.HandleBuy)
 	b.Handle(`^!sell (\S+)(?: (\d+))?$`, stock.HandleSell)
@@ -114,6 +116,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`\b69[^0-9]*\b`, handlers.Nice)
 	b.Handle(`\bsixty.?nine\b`, handlers.Nice)
 	b.Handle(`night`, bedtime.Handle)
+	b.Handle(`^\s*([A-Za-z]{5})\s*$`, wordle.Guess)
 
 	b.Repeat(10*time.Second, handlers.DoRemind)
 	b.IdleRepeatAfterReset(8*time.Hour, handlers.POM)

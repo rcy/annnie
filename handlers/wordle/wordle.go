@@ -71,7 +71,7 @@ func Guess(params responder.Responder) error {
 	}
 
 	g.guesses++
-	params.Privmsgf(params.Target(), "%s: %s", params.Nick(), Render(guess, Score(guess, g.answer)))
+	params.Privmsgf(params.Target(), "%s", Render(guess, Score(guess, g.answer)))
 
 	if guess == g.answer {
 		params.Privmsgf(params.Target(), "%s wins! the word was %s (%d guesses)", params.Nick(), strings.ToUpper(g.answer), g.guesses)

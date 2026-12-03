@@ -21,8 +21,8 @@ func TestScore(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	for _, tc := range []struct{ guess, score, want string }{
-		{"swift", "gy--g", "\x0300,03S\x0301,08W\x0300,14IF\x0300,03T\x0f"},
-		{"windy", "gg---", "\x0300,03WI\x0300,14NDY\x0f"},
+		{"swift", "gy--g", "\x0300,03S\x03\x0301,08W\x03\x0300,14I\x03\x0300,14F\x03\x0300,03T\x03"},
+		{"brief", "-gggg", "\x0300,14B\x03\x0300,03R\x03\x0300,03I\x03\x0300,03E\x03\x0300,03F\x03"},
 	} {
 		if got := Render(tc.guess, tc.score); got != tc.want {
 			t.Errorf("Render(%q, %q) = %q, want %q", tc.guess, tc.score, got, tc.want)

@@ -87,18 +87,16 @@ var tileColors = map[byte]string{
 	'-': "\x0300,14", // white on grey
 }
 
-// Render returns the guess as colored mIRC letter tiles.
+// Render returns the guess as colored mIRC letter tiles. Each letter is
+// opened with its color code and closed with a bare \x03, since some
+// clients treat color codes as on/off toggles rather than switches.
 func Render(guess, score string) string {
 	var b strings.Builder
 	for i := range 5 {
-		// some clients treat a repeated identical color code as a toggle,
-		// so only emit a code when the color changes
-		if i == 0 || score[i] != score[i-1] {
-			b.WriteString(tileColors[score[i]])
-		}
+		b.WriteString(tileColors[score[i]])
 		b.WriteString(strings.ToUpper(guess[i : i+1]))
+		b.WriteString("\x03")
 	}
-	b.WriteString("\x0f") // reset formatting
 	return b.String()
 }
 

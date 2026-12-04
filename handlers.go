@@ -99,7 +99,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!track (.+)$`, track.Handle)
 	b.Handle(`^!piss$`, piss.Handle)
 	b.Handle(`^!balance$`, handlers.Balance)
-	b.Handle(`^!wordle$`, wordle.Start)
+	b.Handle(`^!wordle(?:\s+(\S+))?\s*$`, wordle.Start)
 
 	b.Handle(`^!buy (\S+) (\d+)$`, stock.HandleBuy)
 	b.Handle(`^!sell (\S+)(?: (\d+))?$`, stock.HandleSell)
@@ -115,9 +115,9 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`(https?://\S+)`, handlers.Link(jobs))
 	b.Handle(`\b69[^0-9]*\b`, handlers.Nice)
 	b.Handle(`\bsixty.?nine\b`, handlers.Nice)
-	// 5 letter words are wordle guesses while a game is running; otherwise
+	// lone words are wordle guesses while a game is running; otherwise
 	// let a lone "night" fall through to bedtime
-	b.Handle(`^\s*([A-Za-z]{5})\s*$`, func(params responder.Responder) error {
+	b.Handle(`^\s*([A-Za-z]+)\s*$`, func(params responder.Responder) error {
 		if wordle.Active(params.Target()) {
 			return wordle.Guess(params)
 		}

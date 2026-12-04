@@ -5,18 +5,32 @@ import (
 	_ "embed"
 	"log"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"sync"
 
 	"goirc/internal/responder"
 )
 
-//go:embed words.txt
-var wordsFile string
+// words.txt is a curated list of 5 letter words; dict.txt is every other
+// length up to maxLength, taken from /usr/share/dict/web2 (lowercase entries
+// only).
+var (
+	//go:embed words.txt
+	wordsFile string
+	//go:embed dict.txt
+	dictFile string
+)
+
+const (
+	defaultLength = 5
+	minLength     = 1
+	maxLength     = 10
+)
 
 var (
-	words    []string
-	validSet = map[string]bool{}
+	words    = map[int][]string{}        // answers by length
+	validSet = map[int]map[string]bool{} // accepted guesses by length
 
 	mu    sync.Mutex
 	games = map[string]*game{} // keyed by target (channel)
@@ -29,26 +43,66 @@ type game struct {
 }
 
 func init() {
-	for w := range strings.FieldsSeq(wordsFile) {
-		words = append(words, w)
-		validSet[w] = true
+	for _, file := range []string{wordsFile, dictFile} {
+		for w := range strings.FieldsSeq(file) {
+			n := len(w)
+			words[n] = append(words[n], w)
+			if validSet[n] == nil {
+				validSet[n] = map[string]bool{}
+			}
+			validSet[n][w] = true
+		}
 	}
 }
 
-// Start handles !wordle
+// Start handles !wordle [length]. A length of 0 quits the running game.
 func Start(params responder.Responder) error {
+	length := defaultLength
+	if arg := params.Match(1); arg != "" {
+		n, err := strconv.Atoi(arg)
+		if err == nil && n == 0 {
+			return quit(params)
+		}
+		if err != nil || n < minLength || n > maxLength {
+			params.Privmsgf(params.Target(), "word length must be between %d and %d", minLength, maxLength)
+			return nil
+		}
+		length = n
+	}
+
 	mu.Lock()
 	defer mu.Unlock()
 
 	if g, ok := games[params.Target()]; ok {
-		params.Privmsgf(params.Target(), "wordle already running (%d guesses so far), guess a 5 letter word!", g.guesses)
+		params.Privmsgf(params.Target(), "wordle already running (%d guesses so far), guess a %d letter word!", g.guesses, len(g.answer))
 		return nil
 	}
 
-	g := &game{answer: words[rand.IntN(len(words))], keys: map[byte]byte{}}
+	candidates := words[length]
+	if len(candidates) == 0 {
+		params.Privmsgf(params.Target(), "no %d letter words in my dictionary, try another length", length)
+		return nil
+	}
+
+	g := &game{answer: candidates[rand.IntN(len(candidates))], keys: map[byte]byte{}}
 	games[params.Target()] = g
-	params.Privmsgf(params.Target(), "wordle started! guess a 5 letter word")
+	params.Privmsgf(params.Target(), "wordle started! guess a %d letter word", length)
 	log.Printf("wordle answer for %s: %s", params.Target(), g.answer)
+	return nil
+}
+
+// quit ends the running game and reveals the answer.
+func quit(params responder.Responder) error {
+	mu.Lock()
+	defer mu.Unlock()
+
+	g, ok := games[params.Target()]
+	if !ok {
+		params.Privmsgf(params.Target(), "no wordle running")
+		return nil
+	}
+	delete(games, params.Target())
+	params.Privmsgf(params.Target(), "wordle quit after %d guesses, the word was %s", g.guesses, strings.ToUpper(g.answer))
 	return nil
 }
 
@@ -60,8 +114,8 @@ func Active(target string) bool {
 	return ok
 }
 
-// Guess handles a bare 5 letter word. It is silent unless a game is running
-// and the word is in the dictionary.
+// Guess handles a bare word. It is silent unless a game is running and the
+// word is a dictionary word of the answer's length.
 func Guess(params responder.Responder) error {
 	guess := strings.ToLower(params.Match(1))
 
@@ -69,7 +123,7 @@ func Guess(params responder.Responder) error {
 	defer mu.Unlock()
 
 	g, ok := games[params.Target()]
-	if !ok || !validSet[guess] {
+	if !ok || len(guess) != len(g.answer) || !validSet[len(guess)][guess] {
 		return nil
 	}
 
@@ -106,7 +160,7 @@ func colorize(s string, mark byte) string {
 // Render returns the guess as colored mIRC letter tiles.
 func Render(guess, score string) string {
 	var b strings.Builder
-	for i := range 5 {
+	for i := range len(guess) {
 		b.WriteString(colorize(strings.ToUpper(guess[i:i+1]), score[i]))
 	}
 	return b.String()
@@ -117,7 +171,7 @@ var markRank = map[byte]int{'-': 1, 'y': 2, 'g': 3}
 // UpdateKeys records the best mark seen for each guessed letter, like the
 // wordle keyboard: green beats yellow beats gray.
 func UpdateKeys(keys map[byte]byte, guess, score string) {
-	for i := range 5 {
+	for i := range len(guess) {
 		if markRank[score[i]] > markRank[keys[guess[i]]] {
 			keys[guess[i]] = score[i]
 		}
@@ -133,22 +187,22 @@ func Keyboard(keys map[byte]byte) string {
 	return b.String()
 }
 
-// Score returns a 5 char pattern for guess against answer: 'g' green,
-// 'y' yellow, '-' gray. Repeated letters follow standard wordle rules:
-// greens first, then yellows consume remaining unmatched answer letters
-// left to right.
+// Score returns a pattern the length of guess against an answer of the same
+// length: 'g' green, 'y' yellow, '-' gray. Repeated letters follow standard
+// wordle rules: greens first, then yellows consume remaining unmatched answer
+// letters left to right.
 func Score(guess, answer string) string {
-	result := []byte("-----")
+	result := []byte(strings.Repeat("-", len(guess)))
 	remaining := map[byte]int{}
 
-	for i := range 5 {
+	for i := range len(guess) {
 		if guess[i] == answer[i] {
 			result[i] = 'g'
 		} else {
 			remaining[answer[i]]++
 		}
 	}
-	for i := range 5 {
+	for i := range len(guess) {
 		if result[i] != 'g' && remaining[guess[i]] > 0 {
 			result[i] = 'y'
 			remaining[guess[i]]--

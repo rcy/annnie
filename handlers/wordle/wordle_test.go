@@ -12,10 +12,33 @@ func TestScore(t *testing.T) {
 		// two Ls guessed, one L in answer, not in position: first gets yellow
 		{"llama", "lapse", "g-y--"},
 		{"allot", "llama", "ygy--"},
+		// other lengths
+		{"a", "a", "g"},
+		{"b", "a", "-"},
+		{"cat", "act", "yyg"},
+		{"abbreviate", "abbreviate", "gggggggggg"},
 	} {
 		if got := Score(tc.guess, tc.answer); got != tc.want {
 			t.Errorf("Score(%q, %q) = %s, want %s", tc.guess, tc.answer, got, tc.want)
 		}
+	}
+}
+
+func TestWordLists(t *testing.T) {
+	for n := minLength; n <= maxLength; n++ {
+		for _, w := range words[n] {
+			if len(w) != n {
+				t.Fatalf("words[%d] contains %q", n, w)
+			}
+		}
+	}
+	for n := minLength; n <= maxLength; n++ {
+		if len(words[n]) == 0 {
+			t.Errorf("no %d letter words", n)
+		}
+	}
+	if len(words[maxLength+1]) != 0 {
+		t.Errorf("words longer than %d letters were loaded", maxLength)
 	}
 }
 

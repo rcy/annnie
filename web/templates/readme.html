@@ -86,6 +86,8 @@
   <dd>A line starting with a double quote is saved as a quote. Sent privately, it is anonymous and goes into the <code>!feedme</code> pool.</dd>
   <dt><code>!feedme</code></dt>
   <dd>Post one random anonymous link from the pool. Only links at least <strong>7 days</strong> old are eligible, and each one is posted only once.</dd>
+  <dt><code>!summarize</code></dt>
+  <dd>Summarize the most recent link posted in the channel (private links don't count) in 1 or 2 sentences, under 400 characters. She loads the page, pulls out the main text (the article if there is one, without menus, scripts and footers) and asks an AI model to sum it up. If the page has no readable text, such as an image, she uses the link's preview title and description instead.</dd>
   <dt><code>!pipehealth</code></dt>
   <dd>Show how full the anonymous pool is, as <code>links=A+B quotes=C+D</code>: A and C are ready to post (older than 7 days), B and D are still waiting.</dd>
   <dt><code>!catchup</code></dt>

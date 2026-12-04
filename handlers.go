@@ -28,6 +28,7 @@ import (
 	"goirc/handlers/ontyranny"
 	"goirc/handlers/piss"
 	"goirc/handlers/stock"
+	"goirc/handlers/summarize"
 	"goirc/handlers/tip"
 	"goirc/handlers/track"
 	"goirc/handlers/tts"
@@ -100,6 +101,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!piss$`, piss.Handle)
 	b.Handle(`^!balance$`, handlers.Balance)
 	b.Handle(`^!delete (\S+)$`, handlers.DeleteUpload)
+	b.Handle(`^!summarize\s*$`, summarize.Handle)
 	b.Handle(`^!wordle(?:\s+(\S+))?\s*$`, wordle.Start)
 
 	b.Handle(`^!buy (\S+) (\d+)$`, stock.HandleBuy)

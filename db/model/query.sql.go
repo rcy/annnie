@@ -719,6 +719,28 @@ func (q *Queries) LastWeatherRequestByPrefix(ctx context.Context, dollar_1 sql.N
 	return i, err
 }
 
+const latestChannelLink = `-- name: LatestChannelLink :one
+select id, created_at, nick, text, kind, target, anon, og_title, og_description, og_image from notes where kind = 'link' and target = ?1 and anon = 0 order by id desc limit 1
+`
+
+func (q *Queries) LatestChannelLink(ctx context.Context, target string) (Note, error) {
+	row := q.db.QueryRowContext(ctx, latestChannelLink, target)
+	var i Note
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.Nick,
+		&i.Text,
+		&i.Kind,
+		&i.Target,
+		&i.Anon,
+		&i.OgTitle,
+		&i.OgDescription,
+		&i.OgImage,
+	)
+	return i, err
+}
+
 const link = `-- name: Link :one
 select id, created_at, nick, text, kind, target, anon, og_title, og_description, og_image from notes where id = ? and kind = 'link'
 `

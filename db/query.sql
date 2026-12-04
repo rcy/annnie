@@ -117,6 +117,9 @@ insert into cache(key, value) values(@key, @value) returning *;
 -- name: CacheRemove :exec
 delete from cache where key = @key;
 
+-- name: LatestChannelLink :one
+select * from notes where kind = 'link' and target = @target and anon = 0 order by id desc limit 1;
+
 -- name: InsertFile :one
 insert into files(nick,content) values (@nick, @content) returning *;
 

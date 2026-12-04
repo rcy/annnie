@@ -135,6 +135,12 @@ update files set thumbnail = @thumbnail where id = @id;
 -- name: ListFiles :many
 select id, created_at, nick, mime from files order by created_at desc limit @limit offset @offset;
 
+-- name: DeleteFile :exec
+delete from files where id = @id;
+
+-- name: DeleteLinkNotesByText :exec
+delete from notes where kind = 'link' and text = @text;
+
 -- name: ListAllFiles :many
 select id, created_at, nick, mime from files order by created_at desc;
 

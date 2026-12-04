@@ -314,6 +314,24 @@ func (q *Queries) DeleteConfig(ctx context.Context, key string) error {
 	return err
 }
 
+const deleteFile = `-- name: DeleteFile :exec
+delete from files where id = ?1
+`
+
+func (q *Queries) DeleteFile(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteFile, id)
+	return err
+}
+
+const deleteLinkNotesByText = `-- name: DeleteLinkNotesByText :exec
+delete from notes where kind = 'link' and text = ?1
+`
+
+func (q *Queries) DeleteLinkNotesByText(ctx context.Context, text sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteLinkNotesByText, text)
+	return err
+}
+
 const deleteNickSessions = `-- name: DeleteNickSessions :exec
 delete from nick_sessions where nick = ?
 `

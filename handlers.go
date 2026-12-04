@@ -99,6 +99,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!track (.+)$`, track.Handle)
 	b.Handle(`^!piss$`, piss.Handle)
 	b.Handle(`^!balance$`, handlers.Balance)
+	b.Handle(`^!delete (\S+)$`, handlers.DeleteUpload)
 	b.Handle(`^!wordle(?:\s+(\S+))?\s*$`, wordle.Start)
 
 	b.Handle(`^!buy (\S+) (\d+)$`, stock.HandleBuy)

@@ -75,6 +75,9 @@ var generatedImagesTemplate = template.Must(template.New("").Parse(generatedImag
 //go:embed "templates/stock_transactions.gohtml"
 var stockTransactionsTemplateContent string
 
+//go:embed "templates/readme.html"
+var readmeHTML []byte
+
 var pacific = func(name string) *time.Location {
 	result, err := time.LoadLocation(name)
 	if err != nil {
@@ -151,6 +154,11 @@ func Serve(db *sqlx.DB, b *bot.Bot, es *evoke.Service, riverClient *appriver.Cli
 	})
 
 	r.Get("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {})
+
+	r.Get("/readme", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(readmeHTML)
+	})
 
 	r.Route("/login", func(r chi.Router) {
 		r.Get("/", func(w http.ResponseWriter, r *http.Request) {

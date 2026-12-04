@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>annnie readme</title>
+<style>
+  :root {
+    --bg: #fdfcf8; --fg: #222; --muted: #666; --rule: #ddd;
+    --code-bg: #f0eee6; --accent: #0a6b5a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181a; --fg: #ddd; --muted: #999; --rule: #333; --code-bg: #24272a; --accent: #5fd3b8; }
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif; margin: 0; padding: 0 16px 64px; }
+  main { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 2rem; margin: 1.5em 0 0.2em; }
+  h2 { margin-top: 2.2em; padding-bottom: 0.2em; border-bottom: 1px solid var(--rule); }
+  h3 { margin: 1.6em 0 0.3em; font-size: 1.05rem; }
+  a { color: var(--accent); }
+  code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  .lede { color: var(--muted); margin-top: 0; }
+  nav.toc { columns: 2 200px; font-size: 0.95rem; margin: 1.5em 0; }
+  nav.toc a { display: block; }
+  dl { margin: 0.5em 0; }
+  dt { margin-top: 1.1em; font-weight: 600; }
+  dt code { font-weight: 500; }
+  dd { margin: 0.25em 0 0 1.25em; }
+  dd p { margin: 0.3em 0; }
+  .note { color: var(--muted); font-size: 0.92rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  td, th { text-align: left; padding: 0.35em 0.6em; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .tile { font: 600 0.9em ui-monospace, monospace; padding: 0.05em 0.35em; }
+  .g { background: #3a8a3a; color: #fff; } .y { background: #e3c21d; color: #000; } .x { background: #999; color: #000; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>annnie</h1>
+<p class="lede">An IRC bot for the channel, written in Go. This page lists what she responds to and how each thing works.</p>
+
+<p>annnie reads every line said in the channel and checks it against a list of patterns, in order. <strong>The first pattern that matches handles the line, and nothing else runs.</strong> That is why, for example, <code>annnie: !w</code> goes to the chat brain rather than to the weather command. If a handler fails, she replies with <code>error: …</code>.</p>
+<p>Most commands also work in a private message to annnie, and the reply comes back privately. Some things behave differently in private; those are noted below.</p>
+
+<nav class="toc">
+  <a href="#talk">Talking to annnie</a>
+  <a href="#notes">Notes, links and quotes</a>
+  <a href="#messages">Messages and reminders</a>
+  <a href="#weather">Weather</a>
+  <a href="#stonks">Stocks and the stonk game</a>
+  <a href="#games">Wordle</a>
+  <a href="#info">Lookups and fun</a>
+  <a href="#media">Images, speech and uploads</a>
+  <a href="#lua">Lua commands and code</a>
+  <a href="#admin">Config and admin</a>
+  <a href="#passive">Things she does on her own</a>
+  <a href="#web">The website</a>
+</nav>
+
+<h2 id="talk">Talking to annnie</h2>
+<dl>
+  <dt><code>annnie: anything</code> &nbsp;or&nbsp; <code>anything, annnie</code></dt>
+  <dd>
+    <p>Talk to her. She first asks an AI model to classify your line as a <em>statement</em>, a <em>question</em> or a <em>pleasantry</em>, then answers with a prompt for that kind:</p>
+    <ul>
+      <li><strong>statement</strong>: she saves it as a note and replies with one terse lowercase line.</li>
+      <li><strong>question</strong>: she answers with every non-anonymous note ever recorded in the channel as context, so she can answer questions about channel history.</li>
+      <li><strong>pleasantry</strong>: an uninterested, dismissive reply.</li>
+    </ul>
+    <p>The config key <code>system</code> is added to every one of these prompts, so <code>!set system …</code> changes her personality. The current prompts are at <a href="/system/question">/system/question</a>.</p>
+  </dd>
+  <dt><code>Annnie: …</code> &nbsp;or&nbsp; <code>Annie: …</code> (capital A)</dt>
+  <dd>Same as above, but the reply is spoken: she uploads it as an mp3 (see <code>!tts</code>) and posts the link.</dd>
+</dl>
+
+<h2 id="notes">Notes, links and quotes</h2>
+<p>annnie keeps a pile of <em>notes</em>: links, quotes and free-text notes. They appear on the <a href="/">website</a>, in <code>!catchup</code>, in “you missed” messages, in the daily “on this day” post, and in what she knows when you ask her a question.</p>
+<dl>
+  <dt>any line containing <code>http://…</code> or <code>https://…</code></dt>
+  <dd>The link is saved as a note. A background job then fetches its title, description and preview image for the website. Links sent to annnie in a <strong>private message</strong> are saved as <em>anonymous</em>: they go into a pool fed by <code>!feedme</code> and are never shown with your nick.</dd>
+  <dt><code>,some text</code></dt>
+  <dd>Save a free-text note (anything after a leading comma). She replies “recorded note”.</dd>
+  <dt><code>"some quote</code></dt>
+  <dd>A line starting with a double quote is saved as a quote. Sent privately, it is anonymous and goes into the <code>!feedme</code> pool.</dd>
+  <dt><code>!feedme</code></dt>
+  <dd>Post one random anonymous link from the pool. Only links at least <strong>7 days</strong> old are eligible, and each one is posted only once.</dd>
+  <dt><code>!pipehealth</code></dt>
+  <dd>Show how full the anonymous pool is, as <code>links=A+B quotes=C+D</code>: A and C are ready to post (older than 7 days), B and D are still waiting.</dd>
+  <dt><code>!catchup</code></dt>
+  <dd>Privately sends you every note from the last 24 hours, one per second.</dd>
+</dl>
+
+<h2 id="messages">Messages and reminders</h2>
+<dl>
+  <dt><code>nick: message</code></dt>
+  <dd>
+    <p>Leave a message for someone who isn't here. If <code>nick</code> (at least 3 characters) is not in the channel but is the start of a nick annnie has seen before, she stores the message and says “will send to nick* later”. When someone whose nick contains it joins, she delivers it with who sent it and how long ago.</p>
+    <p class="note">She stays quiet if the nick is in the channel. This doesn't work in private messages (“not your personal secretary”).</p>
+  </dd>
+  <dt><code>!remind me in 2 hours to stretch</code> &nbsp;·&nbsp; <code>remind me tomorrow at 9am call mom</code></dt>
+  <dd>Set a reminder. The time is read from plain English in <strong>your timezone</strong> (set it by visiting the website; it defaults to America/Vancouver). The rest of the line is what to remind you about. She replies with the time and a reminder number, and checks every 10 seconds for reminders that are due.</dd>
+  <dt><code>?nick</code></dt>
+  <dd>When <code>nick</code> last joined or left the channel. She says nothing if she has never seen them.</dd>
+  <dt><code>tz…</code></dt>
+  <dd>Any line starting with <code>tz</code> makes her say what timezone she has for you, or tells you to visit the website to set it.</dd>
+</dl>
+
+<h2 id="weather">Weather</h2>
+<p>Weather comes from OpenWeatherMap, in metric units. With no place given, she uses the last place <em>you</em> asked about. A short place name that matches the start of an earlier request by anyone is expanded to that city and country, so <code>!w van</code> can mean Vancouver.</p>
+<dl>
+  <dt><code>!weather [place]</code> &nbsp;or&nbsp; <code>!w [place]</code></dt>
+  <dd>Current conditions: temperature and feels-like, description, recent rain or snow, low visibility, wind and gusts in km/h, and air quality when available.</dd>
+  <dt><code>!f [place]</code></dt>
+  <dd>Five-day forecast of daily highs and lows. Days are labelled with Discordian weekday names (Swe, Boo, Pun, Pri, Set).</dd>
+  <dt><code>!wf [place]</code></dt>
+  <dd>Current weather, then the forecast.</dd>
+  <dt><code>!xweather place</code></dt>
+  <dd>The raw JSON from the weather API, in 420-byte chunks.</dd>
+</dl>
+
+<h2 id="stonks">Stocks and the stonk game</h2>
+<dl>
+  <dt><code>$SYMBOL</code></dt>
+  <dd>A price quote from Yahoo Finance with the change over 1 day, 7 days, 30 days and 1 year, e.g. <code>$AAPL</code>. If the symbol isn't a ticker, she searches by name and uses the top result, so <code>$apple</code> works too.</dd>
+</dl>
+<p>Everyone starts the paper-trading game with <strong>$1000</strong> of pretend cash. Trades happen at the current market price, and the history and charts are on <a href="/stonks">/stonks</a>.</p>
+<dl>
+  <dt><code>!buy SYMBOL dollars</code></dt>
+  <dd>Buy that many dollars' worth, e.g. <code>!buy TSLA 200</code>. Fractional shares are fine. Each buy is its own <em>lot</em>.</dd>
+  <dt><code>!sell SYMBOL [dollars]</code></dt>
+  <dd>Sell that many dollars' worth, or everything you hold of it if you leave out the amount. Sales take from your oldest lot first.</dd>
+  <dt><code>!portfolio</code></dt>
+  <dd>Your total value and gain or loss, your cash, and each lot with its buy date, current value and gain or loss.</dd>
+</dl>
+<p class="note">Cash also changes through the daily “on this day” post: see <a href="#passive">Things she does on her own</a>. A portfolio snapshot is taken every day at 3:30pm Vancouver time for the chart.</p>
+
+<h2 id="games">Wordle</h2>
+<dl>
+  <dt><code>!wordle [length]</code></dt>
+  <dd>Start a game for the whole channel. The word is 5 letters unless you give a length from 1 to 10. There are no turns and no guess limit.</dd>
+  <dt>a single word on its own line</dt>
+  <dd>While a game is running, a line that is just one dictionary word of the right length counts as a guess. She shows it as colored tiles (<span class="tile g">G</span> right place, <span class="tile y">Y</span> wrong place, <span class="tile x">X</span> not in the word, with repeated letters scored as in real Wordle), followed by a keyboard of every letter you've tried. Other words are ignored. The first person to guess it wins.</dd>
+  <dt><code>!wordle 0</code></dt>
+  <dd>Give up and reveal the word.</dd>
+</dl>
+<p class="note">Games live in memory, so a restart ends them.</p>
+
+<h2 id="info">Lookups and fun</h2>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>!movie title [year]</code></td><td>Looks the movie up on TMDB: year, rating, a short summary, the top 5 cast and up to 3 key crew. A 4-digit year at the end narrows the search.</td></tr>
+  <tr><td><code>!track query</code></td><td>Searches YouTube and posts the top result's title and link.</td></tr>
+  <tr><td><code>!xkcd [n|random]</code></td><td>The latest xkcd, number <em>n</em>, or a random one if you give anything that isn't a number. Links to a page on annnie's website.</td></tr>
+  <tr><td><code>!bible reference</code></td><td>The King James text for a reference, e.g. <code>!bible John 3:16</code>.</td></tr>
+  <tr><td><code>!cnn [topic]</code></td><td>An AI summary of the current CNN headlines in 420 characters or less, or only the headlines about a topic.</td></tr>
+  <tr><td><code>!bsky</code></td><td>The top 8 trending Bluesky topics (politics left out), summed up by AI in one punchy lowercase sentence.</td></tr>
+  <tr><td><code>!hn</code></td><td>The title of a random story from the top 30 Hacker News best stories.</td></tr>
+  <tr><td><code>!day</code></td><td>Today's “national day” from daysoftheyear.com with an AI joke about it. Each call gives the next one; she says “thats it” when the day's list runs out.</td></tr>
+  <tr><td><code>!gold</code></td><td>The gold price in Canadian dollars per troy ounce.</td></tr>
+  <tr><td><code>!odds</code></td><td>Each MLB team's chance of winning the World Series (FanGraphs), split by AL and NL.</td></tr>
+  <tr><td><code>!godds</code></td><td>The score and live win probability of the most recent MLB game, with outs, inning and runners on base.</td></tr>
+  <tr><td><code>!piss</code></td><td>The International Space Station's urine tank level, live.</td></tr>
+  <tr><td><code>!pom</code></td><td>The phase of the moon.</td></tr>
+  <tr><td><code>!left</code></td><td>Time left until the Unix clock overflows in January 2038, in years, months, weeks, days, hours, minutes and seconds.</td></tr>
+  <tr><td><code>date</code></td><td>Today's Discordian date (in your timezone).</td></tr>
+  <tr><td><code>!epi</code></td><td>A random epigram.</td></tr>
+  <tr><td><code>!k</code></td><td>A link to today's Krishnamurti daily quote.</td></tr>
+  <tr><td><code>!ontyranny</code></td><td>A random lesson from Timothy Snyder's <em>On Tyranny</em>, with a video.</td></tr>
+  <tr><td><code>tip</code></td><td>A link for tipping.</td></tr>
+  <tr><td><code>!bug [title]</code></td><td>A link to file a GitHub issue for annnie, with the title filled in.</td></tr>
+  <tr><td><code>!balance</code></td><td>The remaining credit on the AI (DeepSeek) account.</td></tr>
+</table>
+
+<h2 id="media">Images, speech and uploads</h2>
+<dl>
+  <dt><code>!img prompt</code></dt>
+  <dd>Generate an image from the prompt with an AI image model and post a link. If the model refuses, she says how long it took to refuse. Generated images are at <a href="/i">/i</a>.</dd>
+  <dt><code>!tts text</code></dt>
+  <dd>Turn up to 420 characters of text into speech, save it as an upload, and post the link.</dd>
+  <dt><code>!delete url</code></dt>
+  <dd>Delete an upload by its URL (<code>…/uploads/123</code>, or its <code>/thumb</code> link). Anyone can delete any upload. Browsers that already loaded it may keep showing their cached copy.</dd>
+</dl>
+<p>To upload a file, sign in to the <a href="/">website</a> and pick a file, drag it onto the page, or paste it (10 MB max). annnie posts “<em>nick</em> uploaded <em>url</em>” in the channel.</p>
+
+<h2 id="lua">Lua commands and code</h2>
+<p>annnie runs a small Lua sandbox. Its script lives in a git repository and is loaded on startup. Lua code can use <code>print(…)</code>, <code>http.get(url)</code> and <code>http.json(url)</code>, and can add new bot commands with <code>register_command("name", fn, "description")</code>.</p>
+<dl>
+  <dt><code>!lua code</code></dt>
+  <dd>Run Lua and post the result, e.g. <code>!lua 2^10</code>. Expressions are returned; statements run for their printed output. The state persists between calls. Long output is cut to the first line, with a note saying how much more there was.</dd>
+  <dt><code>!lua reset</code></dt>
+  <dd>Throw away the Lua state and reload the saved script.</dd>
+  <dt><code>!code request</code></dt>
+  <dd>Ask an AI to write or change Lua functions, e.g. <code>!code make a !dice command that rolls NdM</code>. It reads the current script, tests its code in the sandbox, saves the whole script, and tells you what it did.</dd>
+  <dt><code>!git push|pull|status|commit [message]</code></dt>
+  <dd>Manage the Lua script's git repository. <code>commit</code> stages every change and commits as annnie (message defaults to “update”).</dd>
+  <dt><code>!name [args]</code></dt>
+  <dd>Any other <code>!word</code> runs the Lua command registered under that name, passing the rest of the line as one string. Unknown names are ignored. This is checked last, so built-in commands always win.</dd>
+  <dt><code>!help</code></dt>
+  <dd>A link to the source of the command list, then every registered Lua command and its description.</dd>
+  <dt><code>!mcp [tool] [args]</code></dt>
+  <dd>With no arguments, lists the tools on annnie's configured MCP servers. With a tool name, calls it. Arguments can be JSON or <code>key=value</code> pairs.</dd>
+</dl>
+
+<h2 id="admin">Config and admin</h2>
+<dl>
+  <dt><code>!get key</code></dt>
+  <dd>Show a config value.</dd>
+  <dt><code>!set key value</code></dt>
+  <dd>Set a config value (anyone can). She shows the old value. <code>!set a $b</code> copies the value of key <code>b</code>. Keys the bot reads include <code>system</code> (personality added to her AI prompts) and <code>ppp</code> (extra tank levels for the ISS announcement, comma-separated). All keys are listed at <a href="/configs">/configs</a>.</dd>
+  <dt><code>!auth</code> &nbsp;/&nbsp; <code>!deauth</code></dt>
+  <dd><code>!auth</code> (in the channel) sends you a private one-time login link for the website. <code>!deauth</code> signs you out of every browser.</dd>
+</dl>
+
+<h2 id="passive">Things she does on her own</h2>
+<dl>
+  <dt>“nice”</dt>
+  <dd>Say 69 (or “sixty nine”) anywhere and, 10 seconds later, she replies “nice”. <code>!pom</code> also adds “(nice)” when the moon output contains 69.</dd>
+  <dt>New people</dt>
+  <dd>The first time a nick joins, she greets them with an AI-written question, sometimes secretly themed on today's national day.</dd>
+  <dt>Coming back</dt>
+  <dd>When a nick she knows rejoins, she privately sends them every note posted since they left, and delivers any <code>nick: message</code> left for them.</dd>
+  <dt>On this day</dt>
+  <dd>Every day at 3:14:16pm Vancouver time, she picks a random note from this date in an earlier year and posts “on this day in YEAR, nick posted: …”. Its author is paid <strong>$10 for each year</strong> since in the stonk game, unless the note is a link that no longer works, in which case they are charged that much instead.</dd>
+  <dt>ISS tank</dt>
+  <dd>She watches the ISS urine tank. When it reaches 69% (or a level listed in config key <code>ppp</code>), she posts a random anonymous note, at most once every 15 minutes.</dd>
+  <dt>Quiet channel</dt>
+  <dd>After 8 hours of silence she posts the phase of the moon.</dd>
+  <dt>Night</dt>
+  <dd>Any line containing “night” is recorded as a bedtime.</dd>
+</dl>
+
+<h2 id="web">The website</h2>
+<p>Most pages need you to sign in: type <code>!auth</code> in the channel, or enter your nick at <a href="/login">/login</a> (you must be in the channel), then follow the link annnie sends you privately.</p>
+<table>
+  <tr><th>Page</th><th>What's there</th></tr>
+  <tr><td><a href="/">/</a></td><td>Everything shared: uploads, generated images, links with previews, notes and quotes, newest first. Also where you upload files, and where your timezone is picked up from your browser.</td></tr>
+  <tr><td><a href="/stonks">/stonks</a></td><td>The stonk game: portfolio chart and every trade, payout and gain. Filter with <code>?nick=</code> or <code>?lot=</code>.</td></tr>
+  <tr><td><a href="/week">/week</a></td><td>An AI-written newsletter of last week in the channel.</td></tr>
+  <tr><td><a href="/i">/i</a></td><td>Images made with <code>!img</code>.</td></tr>
+  <tr><td><a href="/player">/player</a></td><td>A player for every YouTube link shared.</td></tr>
+  <tr><td><a href="/rss.xml">/rss.xml</a></td><td>An RSS feed of notes. Add <code>?nick=</code> for one person's.</td></tr>
+  <tr><td><a href="/configs">/configs</a></td><td>All config values.</td></tr>
+  <tr><td><a href="/system/question">/system/…</a></td><td>The prompts annnie is currently using.</td></tr>
+  <tr><td><a href="/events">/events</a></td><td>The channel's event log.</td></tr>
+</table>
+
+<p class="note" style="margin-top:3em">The source is at <a href="https://github.com/rcy/annnie">github.com/rcy/annnie</a>. Commands are registered in <a href="https://github.com/rcy/annnie/blob/main/handlers.go">handlers.go</a>.</p>
+
+</main>
+</body>
+</html>

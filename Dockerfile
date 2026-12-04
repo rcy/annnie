@@ -5,7 +5,9 @@ WORKDIR /work
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -ldflags="-X goirc/commit.Rev=$rev -X 'goirc/commit.Msg=$msg'" -o app .
+# strip quotes from the commit message so it can't break the -ldflags quoting
+RUN msg=$(printf '%s' "$msg" | tr -d "'\"") && \
+    go build -ldflags="-X goirc/commit.Rev=$rev -X 'goirc/commit.Msg=$msg'" -o app .
 
 FROM debian:bookworm
 RUN apt-get update && apt-get install -y bsdgames ca-certificates curl pup jq ddate ffmpeg sqlite3

@@ -33,7 +33,7 @@ var (
 type game struct {
 	answer  string
 	guesses int
-	keys    map[byte]byte // best mark seen per letter, for the keyboard
+	keys    *Keys // letters guessed so far, for the keyboard
 }
 
 // wordRe keeps plain lowercase words, skipping proper nouns, possessives and
@@ -90,7 +90,7 @@ func Start(params responder.Responder) error {
 		return nil
 	}
 
-	g := &game{answer: candidates[rand.IntN(len(candidates))], keys: map[byte]byte{}}
+	g := &game{answer: candidates[rand.IntN(len(candidates))], keys: NewKeys()}
 	games[params.Target()] = g
 	params.Privmsgf(params.Target(), "wordle started! guess a %d letter word", length)
 	log.Printf("wordle answer for %s: %s", params.Target(), g.answer)
@@ -145,11 +145,11 @@ func Guess(params responder.Responder) error {
 	return nil
 }
 
-// mIRC color codes ("\x03FG,BG") for each tile, wordle style.
+// mIRC color codes ("\x03FG,BG") for each tile, wordle style. Gray ('-')
+// letters are left uncolored, since gray backgrounds are hard to read.
 var tileColors = map[byte]string{
 	'g': "\x0300,03", // white on green
-	'y': "\x0301,13", // black on magenta
-	'-': "\x0301,14", // black on grey
+	'y': "\x0301,08", // black on yellow
 }
 
 // colorize wraps s in the color for mark. Each letter is opened with its
@@ -174,23 +174,47 @@ func Render(guess, score string) string {
 
 var markRank = map[byte]int{'-': 1, 'y': 2, 'g': 3}
 
+// Keys tracks guessed letters for the keyboard: the best mark seen for each
+// letter, and the order letters were first guessed in.
+type Keys struct {
+	marks map[byte]byte
+	order []byte
+}
+
+func NewKeys() *Keys {
+	return &Keys{marks: map[byte]byte{}}
+}
+
 // UpdateKeys records the best mark seen for each guessed letter, like the
-// wordle keyboard: green beats yellow beats gray.
-func UpdateKeys(keys map[byte]byte, guess, score string) {
+// wordle keyboard: green beats yellow beats gray. Letters guessed for the
+// first time are appended to the guess order.
+func UpdateKeys(keys *Keys, guess, score string) {
 	for i := range len(guess) {
-		if markRank[score[i]] > markRank[keys[guess[i]]] {
-			keys[guess[i]] = score[i]
+		c := guess[i]
+		if _, seen := keys.marks[c]; !seen {
+			keys.order = append(keys.order, c)
+		}
+		if markRank[score[i]] > markRank[keys.marks[c]] {
+			keys.marks[c] = score[i]
 		}
 	}
 }
 
-// Keyboard returns a-z colored by keys; unguessed letters are uncolored.
-func Keyboard(keys map[byte]byte) string {
-	var b strings.Builder
+// Keyboard returns the alphabet as "unguessed | guessed": letters not yet
+// guessed come first, uncolored and alphabetical; guessed letters follow in
+// the order they were first tried, colored green or yellow when they are in
+// the answer and plain when they are not.
+func Keyboard(keys *Keys) string {
+	var unguessed, guessed strings.Builder
 	for c := byte('a'); c <= 'z'; c++ {
-		b.WriteString(colorize(string(c), keys[c]))
+		if _, seen := keys.marks[c]; !seen {
+			unguessed.WriteByte(c)
+		}
 	}
-	return b.String()
+	for _, c := range keys.order {
+		guessed.WriteString(colorize(string(c), keys.marks[c]))
+	}
+	return unguessed.String() + " | " + guessed.String()
 }
 
 // Score returns a pattern the length of guess against an answer of the same

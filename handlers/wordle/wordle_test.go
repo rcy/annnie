@@ -44,8 +44,8 @@ func TestWordLists(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	for _, tc := range []struct{ guess, score, want string }{
-		{"swift", "gy--g", "\x0300,03S\x03\x0301,08W\x03IF\x0300,03T\x03"},
-		{"brief", "-gggg", "B\x0300,03R\x03\x0300,03I\x03\x0300,03E\x03\x0300,03F\x03"},
+		{"swift", "gy--g", "\x0301,09S\x03\x0301,08W\x03IF\x0301,09T\x03"},
+		{"brief", "-gggg", "B\x0301,09R\x03\x0301,09I\x03\x0301,09E\x03\x0301,09F\x03"},
 	} {
 		if got := Render(tc.guess, tc.score); got != tc.want {
 			t.Errorf("Render(%q, %q) = %q, want %q", tc.guess, tc.score, got, tc.want)
@@ -67,7 +67,7 @@ func TestKeyboardGuessOrder(t *testing.T) {
 }
 
 func TestKeyboard(t *testing.T) {
-	g, y := "\x0300,03", "\x0301,08"
+	g, y := "\x0301,09", "\x0301,08"
 	keys := NewKeys()
 
 	if got, want := Keyboard(keys), "abcdefghijklmnopqrstuvwxyz | "; got != want {

@@ -13,7 +13,7 @@ import (
 	"goirc/internal/responder"
 )
 
-// dictPath is the system word list (the wamerican package in the docker image).
+// dictPath is the system word list (the wbritish package in the docker image).
 const dictPath = "/usr/share/dict/words"
 
 const (

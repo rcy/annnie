@@ -10,7 +10,7 @@ RUN msg=$(printf '%s' "$msg" | tr -d "'\"") && \
     go build -ldflags="-X goirc/commit.Rev=$rev -X 'goirc/commit.Msg=$msg'" -o app .
 
 FROM debian:bookworm
-RUN apt-get update && apt-get install -y bsdgames ca-certificates curl pup jq ddate ffmpeg sqlite3 wamerican
+RUN apt-get update && apt-get install -y bsdgames ca-certificates curl pup jq ddate ffmpeg sqlite3 wbritish
 WORKDIR /work
 COPY --from=builder /work/app .
 EXPOSE 8080

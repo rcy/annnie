@@ -2,9 +2,10 @@
 package wordle
 
 import (
-	_ "embed"
 	"log"
 	"math/rand/v2"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -12,15 +13,8 @@ import (
 	"goirc/internal/responder"
 )
 
-// words.txt is a curated list of 5 letter words; dict.txt is every other
-// length up to maxLength, taken from /usr/share/dict/web2 (lowercase entries
-// only).
-var (
-	//go:embed words.txt
-	wordsFile string
-	//go:embed dict.txt
-	dictFile string
-)
+// dictPath is the system word list (the wamerican package in the docker image).
+const dictPath = "/usr/share/dict/words"
 
 const (
 	defaultLength = 5
@@ -42,15 +36,27 @@ type game struct {
 	keys    map[byte]byte // best mark seen per letter, for the keyboard
 }
 
+// wordRe keeps plain lowercase words, skipping proper nouns, possessives and
+// accented letters.
+var wordRe = regexp.MustCompile(`^[a-z]+$`)
+
 func init() {
-	for _, file := range []string{wordsFile, dictFile} {
-		for w := range strings.FieldsSeq(file) {
-			n := len(w)
-			words[n] = append(words[n], w)
-			if validSet[n] == nil {
-				validSet[n] = map[string]bool{}
-			}
+	data, err := os.ReadFile(dictPath)
+	if err != nil {
+		log.Printf("wordle: no word list: %v", err)
+		return
+	}
+	for w := range strings.FieldsSeq(string(data)) {
+		n := len(w)
+		if n < minLength || n > maxLength || !wordRe.MatchString(w) {
+			continue
+		}
+		if validSet[n] == nil {
+			validSet[n] = map[string]bool{}
+		}
+		if !validSet[n][w] {
 			validSet[n][w] = true
+			words[n] = append(words[n], w)
 		}
 	}
 }

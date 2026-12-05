@@ -142,7 +142,7 @@ func Guess(params responder.Responder) error {
 // mIRC color codes ("\x03FG,BG") for each tile, wordle style.
 var tileColors = map[byte]string{
 	'g': "\x0300,03", // white on green
-	'y': "\x0301,07", // black on orange
+	'y': "\x0301,13", // black on magenta
 	'-': "\x0301,14", // black on grey
 }
 

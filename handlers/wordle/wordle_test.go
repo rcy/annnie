@@ -44,7 +44,7 @@ func TestWordLists(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	for _, tc := range []struct{ guess, score, want string }{
-		{"swift", "gy--g", "\x0300,03S\x03\x0301,07W\x03\x0301,14I\x03\x0301,14F\x03\x0300,03T\x03"},
+		{"swift", "gy--g", "\x0300,03S\x03\x0301,13W\x03\x0301,14I\x03\x0301,14F\x03\x0300,03T\x03"},
 		{"brief", "-gggg", "\x0301,14B\x03\x0300,03R\x03\x0300,03I\x03\x0300,03E\x03\x0300,03F\x03"},
 	} {
 		if got := Render(tc.guess, tc.score); got != tc.want {
@@ -54,7 +54,7 @@ func TestRender(t *testing.T) {
 }
 
 func TestKeyboard(t *testing.T) {
-	g, y, x := "\x0300,03", "\x0301,07", "\x0301,14"
+	g, y, x := "\x0300,03", "\x0301,13", "\x0301,14"
 	keys := map[byte]byte{}
 
 	// answer "grief": f and e yellow, a b l gray

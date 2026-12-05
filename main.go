@@ -43,7 +43,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Println("*** TIME IN VANCOUVER IS %s", time.Now().In(vancouver).Format(time.RFC1123))
+	log.Printf("*** TIME IN VANCOUVER IS %s", time.Now().In(vancouver).Format(time.RFC1123))
 
 	evokeFile, ok := os.LookupEnv("EVOKE_DB")
 	if !ok {

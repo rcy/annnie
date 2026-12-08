@@ -1480,37 +1480,6 @@ func (q *Queries) SetConfig(ctx context.Context, arg SetConfigParams) error {
 	return err
 }
 
-const setOnThisDayAmount = `-- name: SetOnThisDayAmount :exec
-update on_this_day set amount = ? where date = ? and amount is null
-`
-
-type SetOnThisDayAmountParams struct {
-	Amount sql.NullFloat64
-	Date   string
-}
-
-func (q *Queries) SetOnThisDayAmount(ctx context.Context, arg SetOnThisDayAmountParams) error {
-	_, err := q.db.ExecContext(ctx, setOnThisDayAmount, arg.Amount, arg.Date)
-	return err
-}
-
-const setOnThisDayTransaction = `-- name: SetOnThisDayTransaction :execrows
-update on_this_day set stock_transaction_id = ? where date = ? and stock_transaction_id is null
-`
-
-type SetOnThisDayTransactionParams struct {
-	StockTransactionID sql.NullInt64
-	Date               string
-}
-
-func (q *Queries) SetOnThisDayTransaction(ctx context.Context, arg SetOnThisDayTransactionParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setOnThisDayTransaction, arg.StockTransactionID, arg.Date)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const unsentAnonymousNotes = `-- name: UnsentAnonymousNotes :many
 select id, created_at, nick, text, kind, target, anon, og_title, og_description, og_image from notes where anon = 1 and created_at <= ? and kind = ? and nick = target order by id asc limit 420
 `

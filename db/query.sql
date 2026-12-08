@@ -205,12 +205,6 @@ select * from on_this_day where date = ?;
 -- name: InsertOnThisDayRun :exec
 insert into on_this_day(date, note_id) values(?, ?) on conflict(date) do nothing;
 
--- name: SetOnThisDayAmount :exec
-update on_this_day set amount = ? where date = ? and amount is null;
-
--- name: SetOnThisDayTransaction :execrows
-update on_this_day set stock_transaction_id = ? where date = ? and stock_transaction_id is null;
-
 -- name: MarkOnThisDayPosted :exec
 update on_this_day set posted_at = current_timestamp where date = ? and posted_at is null;
 

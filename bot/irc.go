@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"goirc/handlers/day"
@@ -63,6 +64,28 @@ type Bot struct {
 	queue              chan delivery
 	diagQueue          chan delivery
 	Events             evoke.Inserter
+
+	topicMu sync.Mutex
+	topic   string
+}
+
+// Topic returns the channel topic as last reported by the server.
+func (b *Bot) Topic() string {
+	b.topicMu.Lock()
+	defer b.topicMu.Unlock()
+	return b.topic
+}
+
+func (b *Bot) setTopic(topic string) {
+	b.topicMu.Lock()
+	defer b.topicMu.Unlock()
+	b.topic = topic
+}
+
+// SetTopic asks the server to change the channel topic. The stored topic is
+// updated when the server echoes the TOPIC change back.
+func (b *Bot) SetTopic(topic string) {
+	b.Conn.SendRawf("TOPIC %s :%s", b.Channel, topic)
 }
 
 func (b *Bot) Handle(pattern string, action HandlerFunction) {
@@ -180,6 +203,29 @@ on conflict(channel, nick) do update set updated_at = current_timestamp, present
 		}
 	})
 	bot.Conn.AddCallback("366", func(e *irc.Event) {})
+	// RPL_TOPIC, sent on join: <me> <channel> :<topic>
+	bot.Conn.AddCallback("332", func(e *irc.Event) {
+		if len(e.Arguments) >= 3 && e.Arguments[1] == bot.Channel {
+			bot.setTopic(e.Arguments[2])
+		}
+	})
+	// RPL_NOTOPIC: <me> <channel> :No topic is set
+	bot.Conn.AddCallback("331", func(e *irc.Event) {
+		if len(e.Arguments) >= 2 && e.Arguments[1] == bot.Channel {
+			bot.setTopic("")
+		}
+	})
+	bot.Conn.AddCallback("TOPIC", func(e *irc.Event) {
+		if len(e.Arguments) >= 2 && e.Arguments[0] == bot.Channel {
+			bot.setTopic(e.Arguments[1])
+		}
+	})
+	// ERR_CHANOPRIVSNEEDED: <me> <channel> :You're not channel operator
+	bot.Conn.AddCallback("482", func(e *irc.Event) {
+		if len(e.Arguments) >= 2 && e.Arguments[1] == bot.Channel {
+			bot.Conn.Privmsgf(bot.Channel, "can't set topic: %s", e.Message())
+		}
+	})
 	bot.Conn.AddCallback("PRIVMSG", func(e *irc.Event) {
 		if e.Arguments[0] == bot.DiagChannel {
 			return

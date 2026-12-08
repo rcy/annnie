@@ -220,3 +220,6 @@ select d.stock_transaction_id, n.id as note_id, n.kind, n.text
 from on_this_day d
 join notes n on n.id = d.note_id
 where d.stock_transaction_id is not null;
+
+-- name: InsertTopic :one
+insert into topics(nick, text) values(?, ?) returning *;

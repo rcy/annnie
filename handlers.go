@@ -30,6 +30,7 @@ import (
 	"goirc/handlers/stock"
 	"goirc/handlers/summarize"
 	"goirc/handlers/tip"
+	"goirc/handlers/topic"
 	"goirc/handlers/track"
 	"goirc/handlers/tts"
 	"goirc/handlers/tz"
@@ -103,6 +104,7 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!delete (\S+)$`, handlers.DeleteUpload)
 	b.Handle(`^!summarize\s*$`, summarize.Handle)
 	b.Handle(`^!wordle(?:\s+(\S+))?\s*$`, wordle.Start)
+	b.Handle(`^!topic (.+)$`, topic.Handle(b))
 
 	b.Handle(`^!buy (\S+) (\d+)$`, stock.HandleBuy)
 	b.Handle(`^!sell (\S+)(?: (\d+))?$`, stock.HandleSell)

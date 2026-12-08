@@ -116,3 +116,9 @@ CREATE TABLE on_this_day(
   stock_transaction_id integer references stock_transactions
 );
 CREATE UNIQUE INDEX on_this_day_stock_transaction_id on on_this_day(stock_transaction_id);
+CREATE TABLE topics(
+  id integer not null primary key,
+  created_at datetime not null default current_timestamp,
+  nick text not null,
+  text text not null
+);

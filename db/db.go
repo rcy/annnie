@@ -408,6 +408,18 @@ alter table on_this_day drop column credited_at;
 			return err
 		},
 		linkSellsToLots,
+		func(tx migration.LimitedTx) error {
+			log.Println("MIGRATE: add topics table")
+			_, err := tx.Exec(`
+create table topics(
+  id integer not null primary key,
+  created_at datetime not null default current_timestamp,
+  nick text not null,
+  text text not null
+);
+`)
+			return err
+		},
 	}
 
 	db, err := migration.Open("sqlite", dbfile, migrations)

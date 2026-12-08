@@ -153,6 +153,13 @@ type StockTransaction struct {
 	LotID     sql.NullInt64
 }
 
+type Topic struct {
+	ID        int64
+	CreatedAt time.Time
+	Nick      string
+	Text      string
+}
+
 type Visit struct {
 	ID        int64
 	CreatedAt time.Time

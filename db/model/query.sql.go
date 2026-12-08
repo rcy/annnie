@@ -630,6 +630,27 @@ func (q *Queries) InsertStockTransaction(ctx context.Context, arg InsertStockTra
 	return id, err
 }
 
+const insertTopic = `-- name: InsertTopic :one
+insert into topics(nick, text) values(?, ?) returning id, created_at, nick, text
+`
+
+type InsertTopicParams struct {
+	Nick string
+	Text string
+}
+
+func (q *Queries) InsertTopic(ctx context.Context, arg InsertTopicParams) (Topic, error) {
+	row := q.db.QueryRowContext(ctx, insertTopic, arg.Nick, arg.Text)
+	var i Topic
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.Nick,
+		&i.Text,
+	)
+	return i, err
+}
+
 const insertVisit = `-- name: InsertVisit :exec
 insert into visits(session, note_id) values(?,?)
 `

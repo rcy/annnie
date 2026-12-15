@@ -46,8 +46,12 @@ func News(ctx context.Context, length int) (string, error) {
 	return completion, nil
 }
 
+// CNNURL is the CNN lite front page that headlines are scraped from. It is a
+// var so tests can point it at a fake server.
+var CNNURL = "https://lite.cnn.com"
+
 func cnnHeadlines() ([]string, error) {
-	code, body, err := fetch.Get("https://lite.cnn.com", time.Minute)
+	code, body, err := fetch.Get(CNNURL, time.Minute)
 	if err != nil {
 		return nil, err
 	}

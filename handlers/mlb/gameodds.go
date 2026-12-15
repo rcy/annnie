@@ -101,7 +101,7 @@ func GameOdds(params responder.Responder) error {
 }
 
 func fetchGameOdds() ([]Game, error) {
-	resp, err := http.Get("https://www.fangraphs.com/api/scores/most-recent")
+	resp, err := http.Get(fangraphsBaseURL + "/api/scores/most-recent")
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,9 @@ import (
 	"strings"
 )
 
+// ttsBaseURL is the TTS service root; tests point it at a fake server.
+var ttsBaseURL = "https://translate.google.com"
+
 func Handle(params responder.Responder) error {
 	text := params.Match(1)
 	if text == "" {
@@ -29,8 +32,8 @@ func Speak(text string, params responder.Responder) error {
 	}
 
 	ttsURL := fmt.Sprintf(
-		"https://translate.google.com/translate_tts?ie=UTF-8&q=%s&tl=en&client=tw-ob",
-		url.QueryEscape(text),
+		"%s/translate_tts?ie=UTF-8&q=%s&tl=en&client=tw-ob",
+		ttsBaseURL, url.QueryEscape(text),
 	)
 
 	resp, err := http.Get(ttsURL)

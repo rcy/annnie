@@ -13,8 +13,11 @@ import (
 	"github.com/rcy/gopiss"
 )
 
+// getTankLevel fetches the tank level; tests replace it.
+var getTankLevel = gopiss.GetISSUrineTankLevel
+
 func Handle(params responder.Responder) error {
-	level, err := gopiss.GetISSUrineTankLevel()
+	level, err := getTankLevel()
 	if err != nil {
 		return fmt.Errorf("couldn't get piss tank level: %w", err)
 	}

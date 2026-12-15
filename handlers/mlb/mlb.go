@@ -41,11 +41,13 @@ func (tl TeamList) stringWorldSeriesWin() string {
 	return strings.Join(arr, " ")
 }
 
+// fangraphsBaseURL is the fangraphs root; tests point it at a fake server.
+var fangraphsBaseURL = "https://www.fangraphs.com"
 
 func fetchTeams() (TeamList, error) {
 	date := time.Now().Format(time.DateOnly)
 
-	url := fmt.Sprintf("https://www.fangraphs.com/api/playoff-odds/odds?dateEnd=%s&dateDelta=&projectionMode=2&standingsType=lg", date)
+	url := fmt.Sprintf("%s/api/playoff-odds/odds?dateEnd=%s&dateDelta=&projectionMode=2&standingsType=lg", fangraphsBaseURL, date)
 
 	_, bytes, err := fetch.Get(url, time.Minute)
 	if err != nil {

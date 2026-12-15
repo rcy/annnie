@@ -8,6 +8,10 @@ import (
 	"os"
 )
 
+// BaseURL is the TMDB API root. It is a var so tests can point it at a fake
+// server.
+var BaseURL = "https://api.themoviedb.org/3"
+
 type Movie struct {
 	ID          int     `json:"id"`
 	Title       string  `json:"title"`
@@ -50,7 +54,7 @@ func Search(query string, year string) ([]Movie, error) {
 	}
 	v.Set("language", "en-US")
 
-	u := "https://api.themoviedb.org/3/search/movie?" + v.Encode()
+	u := BaseURL + "/search/movie?" + v.Encode()
 
 	resp, err := http.Get(u)
 	if err != nil {
@@ -76,7 +80,7 @@ func Credits(movieID int) ([]Credit, []CrewMember, error) {
 		return nil, nil, fmt.Errorf("TMDB_API_KEY not set")
 	}
 
-	u := fmt.Sprintf("https://api.themoviedb.org/3/movie/%d/credits?api_key=%s&language=en-US", movieID, apiKey)
+	u := fmt.Sprintf("%s/movie/%d/credits?api_key=%s&language=en-US", BaseURL, movieID, apiKey)
 
 	resp, err := http.Get(u)
 	if err != nil {

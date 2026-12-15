@@ -8,6 +8,10 @@ import (
 	"os"
 )
 
+// BaseURL is the YouTube Data API root. It is a var so tests can point it at
+// a fake server.
+var BaseURL = "https://www.googleapis.com/youtube/v3"
+
 type Result struct {
 	VideoID string `json:"videoId"`
 	Title   string `json:"title"`
@@ -42,7 +46,7 @@ func Search(query string) (*Result, error) {
 	v.Set("maxResults", "1")
 	v.Set("key", apiKey)
 
-	u := "https://www.googleapis.com/youtube/v3/search?" + v.Encode()
+	u := BaseURL + "/search?" + v.Encode()
 
 	resp, err := http.Get(u)
 	if err != nil {

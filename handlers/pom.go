@@ -6,8 +6,11 @@ import (
 	"strings"
 )
 
+// pomCommand is the pom binary; tests point it at a script.
+var pomCommand = "/usr/games/pom"
+
 func POM(params responder.Responder) error {
-	cmd := exec.Command("/usr/games/pom")
+	cmd := exec.Command(pomCommand)
 
 	var out strings.Builder
 	cmd.Stdout = &out

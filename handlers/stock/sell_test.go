@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"goirc/db/model"
+	"goirc/internal/responder/respondertest"
 	db "goirc/model"
 )
 
@@ -14,10 +15,7 @@ import (
 // must stay on one connection to be the same database throughout.
 func resetLedger(t *testing.T) {
 	t.Helper()
-	db.DB.SetMaxOpenConns(1)
-	if _, err := db.DB.Exec("delete from stock_transactions"); err != nil {
-		t.Fatal(err)
-	}
+	respondertest.ResetTables(t, db.DB, "stock_transactions")
 }
 
 func buy(t *testing.T, nick, symbol string, shares, price float64) int64 {

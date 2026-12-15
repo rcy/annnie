@@ -43,9 +43,16 @@ func (h Handler) Regexp() *regexp.Regexp {
 	return &h.regexp
 }
 
+// Name returns the handler's function name without its package path, e.g.
+// "tip.Handle" or "goirc.loneWord". Closures are named after the function
+// they were created in, which may be a caller they were inlined into.
+func (h Handler) Name() string {
+	name := runtime.FuncForPC(reflect.ValueOf(h.action).Pointer()).Name()
+	return name[strings.LastIndex(name, "/")+1:]
+}
+
 func (h Handler) String() string {
-	strs := strings.Split(runtime.FuncForPC(reflect.ValueOf(h.action).Pointer()).Name(), ".")
-	return fmt.Sprintf("%-32s %s", h.pattern, strs[len(strs)-1])
+	return fmt.Sprintf("%-32s %s", h.pattern, h.Name())
 }
 
 type delivery struct {

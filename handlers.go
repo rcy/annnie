@@ -47,7 +47,60 @@ import (
 )
 
 func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
-	nick := regexp.QuoteMeta(b.Conn.GetNick())
+	registerHandlers(b, jobs)
+
+	b.Repeat(10*time.Second, handlers.DoRemind)
+	b.IdleRepeatAfterReset(8*time.Hour, handlers.POM)
+
+	q := model.New(db.DB.DB)
+
+	var lastPissAnnounce time.Time
+
+	params := bot.NewHandlerParams(context.Background(), b.Channel, b.MakePrivmsgf())
+
+	pubsub.Subscribe("piss", func(payload any) {
+		level, ok := payload.(int)
+		if !ok {
+			return
+		}
+		log.Printf("piss tank level: %d%%", level)
+
+		triggers := map[int]bool{69: true}
+		cfg, err := q.GetConfig(context.Background(), "ppp")
+		if err == nil {
+			for _, s := range strings.Split(cfg.Value, ",") {
+				s = strings.TrimSpace(s)
+				if n, err := strconv.Atoi(s); err == nil {
+					triggers[n] = true
+				}
+			}
+		}
+
+		if triggers[level] && time.Since(lastPissAnnounce) > 15*time.Minute {
+			lastPissAnnounce = time.Now()
+
+			note, err := handlers.AnonNote(params.Target())
+			if err != nil {
+				params.Privmsgf(params.Target(), "%d%%: %s", level, err)
+				return
+			}
+			params.Privmsgf(params.Target(), "%s", note.Text.String)
+		}
+	})
+
+	go func() {
+		for {
+			piss.StartWatcher(context.Background())
+			time.Sleep(time.Minute)
+			b.Diagf("piss watcher died")
+		}
+	}()
+}
+
+// registerHandlers registers every message handler, in match order. Only the
+// first matching handler runs.
+func registerHandlers(b *bot.Bot, jobs handlers.JobInserter) {
+	nick :=regexp.QuoteMeta(b.Conn.GetNick())
 
 	b.Handle(fmt.Sprintf(`^%s:?(.+)$`, nick), annie.Handle)
 	b.Handle(fmt.Sprintf(`^(.+),? %s.?$`, nick), annie.Handle)
@@ -118,75 +171,40 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`\bsixty.?nine\b`, handlers.Nice)
 	// lone words are wordle guesses while a game is running; otherwise
 	// let a lone "night" fall through to bedtime
-	b.Handle(`^\s*([A-Za-z]+)\s*$`, func(params responder.Responder) error {
-		if wordle.Active(params.Target()) {
-			return wordle.Guess(params)
-		}
-		if strings.Contains(params.Msg(), "night") {
-			return bedtime.Handle(params)
-		}
-		return nil
-	})
+	b.Handle(`^\s*([A-Za-z]+)\s*$`, loneWord)
 	b.Handle(`night`, bedtime.Handle)
 
-	b.Repeat(10*time.Second, handlers.DoRemind)
-	b.IdleRepeatAfterReset(8*time.Hour, handlers.POM)
-
-	q := model.New(db.DB.DB)
-
 	b.Handle(`^!mcp\b`, mcp.Handle)
-	b.Handle(`^!help`, func(params responder.Responder) error {
-		params.Privmsgf(params.Target(), "%s: %s", params.Nick(), "https://github.com/rcy/annnie/blob/main/handlers.go")
-		for _, c := range lua.ListCommands() {
-			if c.Desc != "" {
-				params.Privmsgf(params.Target(), "!%s — %s", c.Name, c.Desc)
-			} else {
-				params.Privmsgf(params.Target(), "!%s", c.Name)
-			}
-		}
-		return nil
-	})
+	b.Handle(`^!help`, help)
 	b.Handle(`^!([a-zA-Z0-9_]+)(?:[ \t]+(.*))?$`, lua.Dispatch)
+}
 
-	var lastPissAnnounce time.Time
+// loneWord handles a lone word. Lone words are wordle guesses while a game is
+// running; otherwise a lone "night" falls through to bedtime.
+func loneWord(params responder.Responder) error {
+	if wordle.Active(params.Target()) {
+		return wordle.Guess(params)
+	}
+	if strings.Contains(params.Msg(), "night") {
+		return bedtime.Handle(params)
+	}
+	return nil
+}
 
-	params := bot.NewHandlerParams(context.Background(), b.Channel, b.MakePrivmsgf())
+// help handles !help.
+func help(params responder.Responder) error {
+	return writeHelp(params, lua.ListCommands())
+}
 
-	pubsub.Subscribe("piss", func(payload any) {
-		level, ok := payload.(int)
-		if !ok {
-			return
+// writeHelp sends the link to this file, then one line per lua command.
+func writeHelp(params responder.Responder, cmds []lua.Command) error {
+	params.Privmsgf(params.Target(), "%s: %s", params.Nick(), "https://github.com/rcy/annnie/blob/main/handlers.go")
+	for _, c := range cmds {
+		if c.Desc != "" {
+			params.Privmsgf(params.Target(), "!%s — %s", c.Name, c.Desc)
+		} else {
+			params.Privmsgf(params.Target(), "!%s", c.Name)
 		}
-		log.Printf("piss tank level: %d%%", level)
-
-		triggers := map[int]bool{69: true}
-		cfg, err := q.GetConfig(context.Background(), "ppp")
-		if err == nil {
-			for _, s := range strings.Split(cfg.Value, ",") {
-				s = strings.TrimSpace(s)
-				if n, err := strconv.Atoi(s); err == nil {
-					triggers[n] = true
-				}
-			}
-		}
-
-		if triggers[level] && time.Since(lastPissAnnounce) > 15*time.Minute {
-			lastPissAnnounce = time.Now()
-
-			note, err := handlers.AnonNote(params.Target())
-			if err != nil {
-				params.Privmsgf(params.Target(), "%d%%: %s", level, err)
-				return
-			}
-			params.Privmsgf(params.Target(), "%s", note.Text.String)
-		}
-	})
-
-	go func() {
-		for {
-			piss.StartWatcher(context.Background())
-			time.Sleep(time.Minute)
-			b.Diagf("piss watcher died")
-		}
-	}()
+	}
+	return nil
 }

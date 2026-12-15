@@ -23,9 +23,9 @@ func Seen(params responder.Responder) error {
 
 	if channelNick.Nick != "" {
 		if channelNick.Present {
-			params.Privmsgf(params.Target(), "%s joined %s ago", channelNick.Nick, util.Since(channelNick.UpdatedAt))
+			params.Privmsgf(params.Target(), "%s joined %s ago", channelNick.Nick, util.SinceAt(channelNick.UpdatedAt, clock()))
 		} else {
-			params.Privmsgf(params.Target(), "%s left %s ago", channelNick.Nick, util.Since(channelNick.UpdatedAt))
+			params.Privmsgf(params.Target(), "%s left %s ago", channelNick.Nick, util.SinceAt(channelNick.UpdatedAt, clock()))
 		}
 	} else {
 		params.Privmsgf(params.Target(), "Never seen %s", nick)

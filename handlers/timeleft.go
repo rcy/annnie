@@ -10,7 +10,7 @@ import (
 )
 
 func TimeLeft(params responder.Responder) error {
-	left := time.Until(time.Unix(2<<30, 0))
+	left := time.Unix(2<<30, 0).Sub(clock())
 
 	years := int(math.Round(left.Hours() / 24 / 365))
 	months := int(math.Round(left.Hours() / 24 / 365 * 12))

@@ -19,11 +19,16 @@ func ParseTime(str string) (time.Time, error) {
 }
 
 func Since(tstr string) string {
+	return SinceAt(tstr, time.Now())
+}
+
+// SinceAt is Since measured from now instead of the current time.
+func SinceAt(tstr string, now time.Time) string {
 	t, err := ParseTime(tstr)
 	if err != nil {
 		log.Fatal(err)
 	}
-	return Ago(time.Since(t).Round(time.Second))
+	return Ago(now.Sub(t).Round(time.Second))
 }
 
 func Ago(d time.Duration) string {

@@ -19,8 +19,8 @@ func Catchup(params responder.Responder) error {
 	}
 	if len(notes) >= 1 {
 		for _, note := range notes {
-			params.Privmsgf(params.Nick(), "%s (from %s %s ago)", note.Text, note.Nick, util.Ago(time.Since(note.CreatedAt).Round(time.Second)))
-			time.Sleep(1 * time.Second)
+			params.Privmsgf(params.Nick(), "%s (from %s %s ago)", note.Text, note.Nick, util.Ago(clock().Sub(note.CreatedAt).Round(time.Second)))
+			time.Sleep(catchupDelay)
 		}
 	}
 	params.Privmsgf(params.Nick(), "--- %d total from last 24 hours", len(notes))

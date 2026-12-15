@@ -5,6 +5,16 @@ import (
 	"time"
 )
 
+func TestSinceAt(t *testing.T) {
+	now := time.Date(2026, 1, 1, 2, 0, 0, 0, time.UTC)
+	want := Ago(2 * time.Hour)
+	for _, s := range []string{"2026-01-01 00:00:00", "2026-01-01T00:00:00Z"} {
+		if got := SinceAt(s, now); got != want {
+			t.Errorf("SinceAt(%q) = %q, want %q", s, got, want)
+		}
+	}
+}
+
 func mustParseTime(str string) time.Time {
 	result, err := ParseTime(str)
 	if err != nil {

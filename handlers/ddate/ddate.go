@@ -13,12 +13,15 @@ import (
 	"github.com/rcy/disco"
 )
 
+// clock returns the current time. Tests replace it to get fixed output.
+var clock = time.Now
+
 func Handle(params responder.Responder) error {
 	location, err := getNickLocation(context.TODO(), params.Nick())
 	if err != nil {
 		return fmt.Errorf("getNickLocation: %w", err)
 	}
-	now := time.Now().In(location)
+	now := clock().In(location)
 	str := disco.FromTime(now).Format(true)
 
 	params.Privmsgf(params.Target(), "%s", str)

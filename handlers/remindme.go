@@ -59,7 +59,7 @@ func DoRemind(params responder.Responder) error {
 		return nil
 	}
 
-	ago := util.Ago(time.Since(row.CreatedAt).Round(time.Second))
+	ago := util.Ago(clock().Sub(row.CreatedAt).Round(time.Second))
 	params.Privmsgf(params.Target(), `%s: reminder (set %s ago) "%s"`, row.Nick, ago, row.What)
 
 	err = reminders.Delete(row.ID)
@@ -74,7 +74,7 @@ func parseTimeAndTask(input string, loc *time.Location) (time.Time, string, erro
 	w := when.New(nil)
 	w.Add(en.All...)
 
-	now := time.Now().In(loc)
+	now := clock().In(loc)
 	result, err := w.Parse(input, now)
 	if err != nil {
 		return time.Time{}, "", err

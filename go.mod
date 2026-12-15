@@ -8,7 +8,6 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.13
 	github.com/go-chi/chi/v5 v5.2.3
 	github.com/go-git/go-git/v5 v5.19.1
-	github.com/gocolly/colly v1.2.0
 	github.com/gofrs/uuid/v5 v5.0.0
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/kkdai/youtube/v2 v2.8.1

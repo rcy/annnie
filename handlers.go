@@ -18,7 +18,6 @@ import (
 	"goirc/handlers/gitx"
 	"goirc/handlers/gold"
 	"goirc/handlers/hn"
-	"goirc/handlers/kinfonet"
 	"goirc/handlers/lua"
 	"goirc/handlers/mcp"
 	"goirc/handlers/mlb"
@@ -78,7 +77,6 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!wf (.*)$`, weather.HandleWeatherForecast)
 	b.Handle(`^!wf$`, weather.HandleWeatherForecast)
 	b.Handle(`^!xweather (.+)$`, weather.XHandle)
-	b.Handle(`^!k`, kinfonet.TodaysQuoteHandler)
 	b.Handle(`^!gold`, gold.Handle)
 	b.Handle(`^!hn`, hn.Handle)
 	b.Handle(`^!movie (.+)$`, movie.Handle)

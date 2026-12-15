@@ -28,6 +28,9 @@ var (
 
 	mu    sync.Mutex
 	games = map[string]*game{} // keyed by target (channel)
+
+	// randIntN picks the answer index. Tests replace it for determinism.
+	randIntN = rand.IntN
 )
 
 type game struct {
@@ -90,7 +93,7 @@ func Start(params responder.Responder) error {
 		return nil
 	}
 
-	g := &game{answer: candidates[rand.IntN(len(candidates))], keys: NewKeys()}
+	g := &game{answer: candidates[randIntN(len(candidates))], keys: NewKeys()}
 	games[params.Target()] = g
 	params.Privmsgf(params.Target(), "wordle started! guess a %d letter word", length)
 	log.Printf("wordle answer for %s: %s", params.Target(), g.answer)

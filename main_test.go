@@ -12,6 +12,10 @@ import (
 // registration order. bot.RunHandlers only runs the first match; later
 // entries document which handlers it shadows.
 //
+// Every registered handler must be the first match for at least one case;
+// the test fails otherwise. When adding a b.Handle call to registerHandlers,
+// add a case here and a handler test using respondertest.
+//
 // Names are as the runtime reports them: the main package is "goirc", and
 // closures returned by topic.Handle and handlers.Link are inlined into
 // registerHandlers, so they are named after it.
@@ -26,6 +30,10 @@ func TestHandlerRouting(t *testing.T) {
 		lone     = "goirc.loneWord"
 		deferred = "handlers.DeferredDelivery"
 	)
+
+	// covered[i] records whether b.Handlers[i] is the first match (the one
+	// that actually runs) for at least one case below.
+	covered := make([]bool, len(b.Handlers))
 
 	for _, tc := range []struct {
 		message string
@@ -71,7 +79,7 @@ func TestHandlerRouting(t *testing.T) {
 		{"!wf x", []string{"weather.HandleWeatherForecast", dispatch}},
 		{"!xweather x", []string{"weather.XHandle", dispatch}},
 		{"!gold", []string{"gold.Handle", dispatch}},
-		{"!hn", []string{"hn.Handle", dispatch}},
+		{"!hn",[]string{"hn.Handle", dispatch}},
 		{"!movie x", []string{"movie.Handle", dispatch}},
 		{"!auth", []string{"web.HandleAuth", dispatch}},
 		{"!deauth", []string{"web.HandleDeauth", dispatch}},
@@ -122,8 +130,11 @@ func TestHandlerRouting(t *testing.T) {
 	} {
 		t.Run(tc.message, func(t *testing.T) {
 			var got []string
-			for _, handler := range b.Handlers {
+			for i, handler := range b.Handlers {
 				if len(handler.Regexp().FindStringSubmatch(tc.message)) > 0 {
+					if got == nil {
+						covered[i] = true
+					}
 					got = append(got, handler.Name())
 				}
 			}
@@ -131,5 +142,12 @@ func TestHandlerRouting(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
+	}
+
+	for i, ok := range covered {
+		if !ok {
+			h := b.Handlers[i]
+			t.Errorf("handler %d %s (%s) has no routing case where it is the first match", i, h.Regexp().String(), h.Name())
+		}
 	}
 }

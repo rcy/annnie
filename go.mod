@@ -22,7 +22,6 @@ require (
 	github.com/rcy/evoke v0.1.1
 	github.com/rcy/gopiss v0.69.1
 	github.com/robfig/cron v1.2.0
-	github.com/solafide-dev/gobible v1.1.1
 	github.com/sqids/sqids-go v0.4.1
 	github.com/thoj/go-ircevent v0.0.0-20210723090443-73e444401d64
 	github.com/yuin/gopher-lua v1.1.2

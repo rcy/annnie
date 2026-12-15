@@ -9,7 +9,6 @@ import (
 	"goirc/handlers/annie"
 	"goirc/handlers/annietts"
 	"goirc/handlers/bedtime"
-	"goirc/handlers/bible"
 	"goirc/handlers/bsky"
 	"goirc/handlers/bug"
 	"goirc/handlers/code"
@@ -85,7 +84,6 @@ func addHandlers(b *bot.Bot, jobs handlers.JobInserter) {
 	b.Handle(`^!movie (.+)$`, movie.Handle)
 	b.Handle(`^!auth$`, web.HandleAuth)
 	b.Handle(`^!deauth$`, web.HandleDeauth)
-	b.Handle(`^!bible (.+)$`, bible.Handle)
 	b.Handle(`^tip$`, tip.Handle)
 	b.Handle(`^date$`, ddate.Handle)
 	b.Handle(`^!cnn\b(.+)?`, news.Handle)

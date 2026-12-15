@@ -74,8 +74,11 @@ func FetchComic(id int) (*Comic, error) {
 	return fetchComic(id)
 }
 
+// apiBaseURL is the xkcd site root; tests point it at a fake server.
+var apiBaseURL = "https://xkcd.com"
+
 func fetchComic(id int) (*Comic, error) {
-	url := fmt.Sprintf("https://xkcd.com/%d/info.0.json", id)
+	url := apiBaseURL + fmt.Sprintf("/%d/info.0.json", id)
 	resp, err := http.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("fetching comic %d: %w", id, err)
@@ -95,7 +98,7 @@ func fetchComic(id int) (*Comic, error) {
 }
 
 func latestID() (int, error) {
-	resp, err := http.Get("https://xkcd.com/info.0.json")
+	resp, err := http.Get(apiBaseURL + "/info.0.json")
 	if err != nil {
 		return 0, err
 	}

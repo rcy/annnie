@@ -34,8 +34,11 @@ type response struct {
 	PriceGram10K   float64 `json:"price_gram_10k"`
 }
 
+// apiBaseURL is the gold API root; tests point it at a fake server.
+var apiBaseURL = "https://www.goldapi.io/api"
+
 func getGoldPrice(token string) (float64, error) {
-	url := "https://www.goldapi.io/api/XAU/CAD"
+	url := apiBaseURL + "/XAU/CAD"
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return 0.0, err

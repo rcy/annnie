@@ -121,8 +121,11 @@ func (w weather) String() string {
 	return strings.Join(components, ", ")
 }
 
+// apiBaseURL is the OpenWeatherMap API root; tests point it at a fake server.
+var apiBaseURL = "https://api.openweathermap.org/data/2.5"
+
 func makeWeatherAPIURL(key string, city string) (string, error) {
-	u, err := url.Parse("http://api.openweathermap.org/data/2.5/weather")
+	u, err := url.Parse(apiBaseURL + "/weather")
 	if err != nil {
 		return "", err
 	}

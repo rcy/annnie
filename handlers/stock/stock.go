@@ -31,8 +31,15 @@ type quoteResponse struct {
 	} `json:"chart"`
 }
 
+// Yahoo Finance API roots; chart and search are on different hosts. Tests
+// point both at a fake server.
+var (
+	chartBaseURL  = "https://query1.finance.yahoo.com"
+	searchBaseURL = "https://query2.finance.yahoo.com"
+)
+
 func fetchQuote(symbol, rangePeriod, interval string) (*quoteResponse, error) {
-	url := fmt.Sprintf("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=%s", symbol, rangePeriod, interval)
+	url := chartBaseURL + fmt.Sprintf("/v8/finance/chart/%s?range=%s&interval=%s", symbol, rangePeriod, interval)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -97,7 +104,7 @@ func resolveSymbol(input string) (string, error) {
 	}
 
 	// Fall back to search
-	url := fmt.Sprintf("https://query2.finance.yahoo.com/v1/finance/search?q=%s&quotesCount=1&newsCount=0", input)
+	url := searchBaseURL + fmt.Sprintf("/v1/finance/search?q=%s&quotesCount=1&newsCount=0", input)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return "", err

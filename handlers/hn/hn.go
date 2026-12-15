@@ -8,8 +8,11 @@ import (
 	"net/http"
 )
 
+// apiBaseURL is the Hacker News API root; tests point it at a fake server.
+var apiBaseURL = "https://hacker-news.firebaseio.com/v0"
+
 func Handle(params responder.Responder) error {
-	resp, err := http.Get("https://hacker-news.firebaseio.com/v0/beststories.json")
+	resp, err := http.Get(apiBaseURL + "/beststories.json")
 	if err != nil {
 		return err
 	}
@@ -23,7 +26,7 @@ func Handle(params responder.Responder) error {
 
 	id := ids[rand.Intn(30)]
 
-	resp, err = http.Get(fmt.Sprintf("https://hacker-news.firebaseio.com/v0/item/%d.json", id))
+	resp, err = http.Get(apiBaseURL + fmt.Sprintf("/item/%d.json", id))
 	if err != nil {
 		return err
 	}

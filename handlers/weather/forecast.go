@@ -105,7 +105,7 @@ func fetchForecastByCoords(lat, lon float64) (*forecast, error) {
 		return nil, fmt.Errorf("bad api key")
 	}
 
-	resp, err := http.Get(fmt.Sprintf("https://api.openweathermap.org/data/2.5/forecast?units=metric&lat=%f&lon=%f&appid=%s", lat, lon, key))
+	resp, err := http.Get(apiBaseURL + fmt.Sprintf("/forecast?units=metric&lat=%f&lon=%f&appid=%s", lat, lon, key))
 	if err != nil {
 		return nil, err
 	}

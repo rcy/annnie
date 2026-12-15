@@ -7,8 +7,11 @@ import (
 	"goirc/internal/responder"
 )
 
+// getCredits fetches the OpenRouter balance; tests replace it.
+var getCredits = ai.GetOpenRouterCredits
+
 func Balance(params responder.Responder) error {
-	credits, err := ai.GetOpenRouterCredits(context.TODO())
+	credits, err := getCredits(context.TODO())
 	if err != nil {
 		return fmt.Errorf("GetOpenRouterCredits: %w", err)
 	}

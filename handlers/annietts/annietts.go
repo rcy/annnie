@@ -8,6 +8,9 @@ import (
 	"goirc/internal/responder"
 )
 
+// speak voices the response; tests replace it.
+var speak = tts.Speak
+
 func Handle(params responder.Responder) error {
 	if len(params.Matches()) < 2 {
 		return nil
@@ -19,5 +22,5 @@ func Handle(params responder.Responder) error {
 		return err
 	}
 
-	return tts.Speak(response, params)
+	return speak(response, params)
 }

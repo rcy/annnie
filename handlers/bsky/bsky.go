@@ -75,8 +75,11 @@ func summarize(ctx context.Context, trends []Trend) (string, error) {
 	return completion, nil
 }
 
+// trendsURL is the getTrends endpoint; tests point it at a fake server.
+var trendsURL = "https://api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=25"
+
 func fetchTrends() ([]Trend, error) {
-	req, err := http.NewRequest("GET", "https://api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=25", nil)
+	req, err := http.NewRequest("GET", trendsURL, nil)
 	if err != nil {
 		return nil, err
 	}

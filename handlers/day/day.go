@@ -30,12 +30,16 @@ func (s *stack) Pop() (string, bool) {
 
 var dayDays = make(map[string]*stack)
 
+// now and generateImage are replaced by tests.
+var now = time.Now
+var generateImage = image.GenerateGPTImage
+
 func NationalDay(params responder.Responder) error {
 	location, err := time.LoadLocation("America/Vancouver")
 	if err != nil {
 		return err
 	}
-	today := strings.ToLower(time.Now().In(location).Format("Jan/02"))
+	today := strings.ToLower(now().In(location).Format("Jan/02"))
 
 	event, err := GetEvent(today)
 	if err != nil {
@@ -126,7 +130,7 @@ var dayWordRe = regexp.MustCompile(`(?i)\bday\b`)
 func Image(params responder.Responder) error {
 	prompt := params.Match(1)
 	start := time.Now()
-	gi, err := image.GenerateGPTImage(params.Context(), prompt)
+	gi, err := generateImage(params.Context(), prompt)
 	if err != nil {
 		if errors.Is(err, ai.ErrRejected) {
 			elapsed := time.Since(start)

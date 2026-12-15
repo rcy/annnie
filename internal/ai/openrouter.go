@@ -23,28 +23,26 @@ import (
 	"github.com/openai/openai-go/v3/shared"
 )
 
-type deepSeekMessage struct {
+type reasoningMessage struct {
+	Reasoning        string `json:"reasoning"`
 	ReasoningContent string `json:"reasoning_content"`
 }
 
-type DeepSeekBalanceInfo struct {
-	Currency        string `json:"currency"`
-	TotalBalance    string `json:"total_balance"`
-	GrantedBalance  string `json:"granted_balance"`
-	ToppedUpBalance string `json:"topped_up_balance"`
+type OpenRouterCredits struct {
+	TotalCredits float64 `json:"total_credits"`
+	TotalUsage   float64 `json:"total_usage"`
 }
 
-type DeepSeekBalance struct {
-	IsAvailable  bool                  `json:"is_available"`
-	BalanceInfos []DeepSeekBalanceInfo `json:"balance_infos"`
+type openRouterCreditsResponse struct {
+	Data OpenRouterCredits `json:"data"`
 }
 
-func GetDeepSeekBalance(ctx context.Context) (*DeepSeekBalance, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.deepseek.com/user/balance", nil)
+func GetOpenRouterCredits(ctx context.Context) (*OpenRouterCredits, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://openrouter.ai/api/v1/credits", nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+os.Getenv("DEEPSEEK_API_KEY"))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("OPENROUTER_API_KEY"))
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -57,14 +55,14 @@ func GetDeepSeekBalance(ctx context.Context) (*DeepSeekBalance, error) {
 		return nil, fmt.Errorf("%s: %s", resp.Status, body)
 	}
 
-	var balance DeepSeekBalance
-	if err := json.NewDecoder(resp.Body).Decode(&balance); err != nil {
+	var credits openRouterCreditsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&credits); err != nil {
 		return nil, err
 	}
-	return &balance, nil
+	return &credits.Data, nil
 }
 
-var deepSeekTools = []openai.ChatCompletionToolUnionParam{
+var defaultTools = []openai.ChatCompletionToolUnionParam{
 	openai.ChatCompletionFunctionTool(shared.FunctionDefinitionParam{
 		Name:        "get_current_time",
 		Description: openai.String("Returns the current date and time."),
@@ -257,7 +255,7 @@ func getSportsScores(ctx context.Context, league string, date string) (string, e
 	return strings.Join(lines, "\n"), nil
 }
 
-func handleDeepSeekTool(ctx context.Context, name string, args string) (string, error) {
+func handleTool(ctx context.Context, name string, args string) (string, error) {
 	switch name {
 	case "get_current_time":
 		return time.Now().Format(time.RFC1123), nil
@@ -406,7 +404,7 @@ type Params struct {
 	Tools        []openai.ChatCompletionToolUnionParam
 }
 
-func CompleteDeepSeek(ctx context.Context, params Params) (string, error) {
+func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 	diagFn := diagFuncFromContext(ctx)
 	if diagFn == nil {
 		return "", fmt.Errorf("diagFuncFromContext did not return a function")
@@ -415,8 +413,8 @@ func CompleteDeepSeek(ctx context.Context, params Params) (string, error) {
 	diagFn("--- " + params.UserPrompt)
 
 	client := openai.NewClient(
-		option.WithBaseURL("https://api.deepseek.com/v1"),
-		option.WithAPIKey(os.Getenv("DEEPSEEK_API_KEY")),
+		option.WithBaseURL("https://openrouter.ai/api/v1"),
+		option.WithAPIKey(os.Getenv("OPENROUTER_API_KEY")),
 	)
 
 	messages := []openai.ChatCompletionMessageParamUnion{
@@ -426,7 +424,7 @@ func CompleteDeepSeek(ctx context.Context, params Params) (string, error) {
 
 	tools := params.Tools
 	if params.UseTools && tools == nil {
-		tools = deepSeekTools
+		tools = defaultTools
 		if c := resolveMCPClient(ctx); c != nil {
 			for _, t := range c.ListTools() {
 				props := t.Input
@@ -452,16 +450,26 @@ func CompleteDeepSeek(ctx context.Context, params Params) (string, error) {
 
 	for {
 		resp, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
-			Model:    getModel(ctx),
-			Messages: messages,
-			Tools:    tools,
+			Model:     getModel(ctx),
+			Messages:  messages,
+			Tools:     tools,
+			MaxTokens: openai.Int(maxOutputTokens),
 		})
 		if err != nil {
+			diagFn("ERR " + err.Error())
 			if isBillingError(err) {
 				return "", ErrBilling
 			}
-			diagFn("ERR " + err.Error())
 			return "", fmt.Errorf("chat completion failed: %w", err)
+		}
+
+		var costResp struct {
+			Usage struct {
+				Cost *float64 `json:"cost"`
+			} `json:"usage"`
+		}
+		if err := json.Unmarshal([]byte(resp.RawJSON()), &costResp); err == nil && costResp.Usage.Cost != nil {
+			diagFn(fmt.Sprintf("COST $%.6f", *costResp.Usage.Cost))
 		}
 
 		if len(resp.Choices) == 0 {
@@ -471,15 +479,21 @@ func CompleteDeepSeek(ctx context.Context, params Params) (string, error) {
 		choice := resp.Choices[0]
 		msg := choice.Message
 
-		var dsMsg deepSeekMessage
-		if err := json.Unmarshal([]byte(msg.RawJSON()), &dsMsg); err == nil && dsMsg.ReasoningContent != "" {
-			diagFn("RSN " + dsMsg.ReasoningContent)
+		var rsnMsg reasoningMessage
+		if err := json.Unmarshal([]byte(msg.RawJSON()), &rsnMsg); err == nil {
+			reasoning := rsnMsg.ReasoningContent
+			if reasoning == "" {
+				reasoning = rsnMsg.Reasoning
+			}
+			if reasoning != "" {
+				diagFn("RSN " + reasoning)
+			}
 		}
 
 		if choice.FinishReason == "tool_calls" {
 			messages = append(messages, msg.ToParam())
 			for _, call := range msg.ToolCalls {
-				result, err := handleDeepSeekTool(ctx, call.Function.Name, call.Function.Arguments)
+				result, err := handleTool(ctx, call.Function.Name, call.Function.Arguments)
 				if err != nil {
 					diagFn("ERR " + err.Error())
 					return "", err

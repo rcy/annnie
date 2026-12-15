@@ -6,13 +6,15 @@ import (
 	"goirc/db/model"
 	db "goirc/model"
 	"strings"
-
-	"github.com/openai/openai-go/v3"
 )
 
 var ErrBilling = errors.New("I need money: https://rcy.sh/fundannie") //nolint:staticcheck // user-facing message
 var ErrRejected = errors.New("Rejected")
-var Complete = CompleteDeepSeek
+var Complete = CompleteOpenRouter
+
+const defaultModel = "deepseek/deepseek-chat"
+
+const maxOutputTokens = 4096
 
 // isBillingError checks if an error indicates an account billing issue
 // (insufficient funds, payment required, etc.)
@@ -20,7 +22,10 @@ func isBillingError(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "billing") ||
 		strings.Contains(msg, "Insufficient Balance") ||
-		strings.Contains(msg, "insufficient_quota")
+		strings.Contains(msg, "Insufficient credits") ||
+		strings.Contains(msg, "requires more credits") ||
+		strings.Contains(msg, "insufficient_quota") ||
+		strings.Contains(msg, "402 Payment Required")
 }
 
 type diagFuncKey struct{}
@@ -40,7 +45,7 @@ func getModel(ctx context.Context) string {
 	q := model.New(db.DB.DB)
 	cfg, err := q.GetConfig(ctx, "model")
 	if err != nil || cfg.Value == "" {
-		return string(openai.ChatModelGPT5_4Mini)
+		return defaultModel
 	}
 	return cfg.Value
 }

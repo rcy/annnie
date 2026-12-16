@@ -34,7 +34,7 @@ func TestHandle(t *testing.T) {
 			return
 		}
 		gotToken = r.Header.Get("x-access-token")
-		fmt.Fprint(w, `{"price": 3456.789}`)
+		_, _ = fmt.Fprint(w, `{"price": 3456.789}`)
 	}))
 
 	r := respondertest.Run(t, Handle, "rcy", "#test", "!gold", pattern)

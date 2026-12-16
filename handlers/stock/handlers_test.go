@@ -70,16 +70,16 @@ func fakeYahoo(t *testing.T, c charts) *[]string {
 		case strings.HasPrefix(r.URL.Path, "/v8/finance/chart/"):
 			sym := strings.TrimPrefix(r.URL.Path, "/v8/finance/chart/")
 			if body, ok := c[sym][r.URL.Query().Get("range")]; ok {
-				fmt.Fprint(w, body)
+				_, _ = fmt.Fprint(w, body)
 				return
 			}
-			fmt.Fprint(w, chartNotFound)
+			_, _ = fmt.Fprint(w, chartNotFound)
 		case r.URL.Path == "/v1/finance/search":
 			if r.URL.Query().Get("q") == "APPLE" {
-				fmt.Fprint(w, `{"quotes":[{"symbol":"AAPL"}]}`)
+				_, _ = fmt.Fprint(w, `{"quotes":[{"symbol":"AAPL"}]}`)
 				return
 			}
-			fmt.Fprint(w, `{"quotes":[]}`)
+			_, _ = fmt.Fprint(w, `{"quotes":[]}`)
 		default:
 			t.Errorf("unexpected request %s", r.URL)
 			http.NotFound(w, r)

@@ -34,7 +34,7 @@ func fakeXKCD(t *testing.T) {
 	t.Setenv("ROOT_URL", "https://example.test")
 	fakeAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/info.0.json" {
-			fmt.Fprintf(w, `{"num":%d,"safe_title":"Comic %d"}`, latest, latest)
+			_, _ = fmt.Fprintf(w,`{"num":%d,"safe_title":"Comic %d"}`, latest, latest)
 			return
 		}
 		var n int
@@ -42,7 +42,7 @@ func fakeXKCD(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprintf(w, `{"num":%d,"safe_title":"Comic %d"}`, n, n)
+		_, _ = fmt.Fprintf(w,`{"num":%d,"safe_title":"Comic %d"}`, n, n)
 	}))
 }
 

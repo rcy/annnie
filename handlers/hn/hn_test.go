@@ -44,7 +44,7 @@ func TestHandle(t *testing.T) {
 			return
 		}
 		itemID = id
-		fmt.Fprintf(w, `{"title":"Story %d","url":"https://example.test/%d"}`, id, id)
+		_, _ = fmt.Fprintf(w,`{"title":"Story %d","url":"https://example.test/%d"}`, id, id)
 	}))
 
 	r := respondertest.Run(t, Handle, "rcy", "#test", "!hn", pattern)

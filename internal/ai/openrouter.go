@@ -37,8 +37,11 @@ type openRouterCreditsResponse struct {
 	Data OpenRouterCredits `json:"data"`
 }
 
+// openRouterBaseURL is the OpenRouter API base URL; tests override it.
+var openRouterBaseURL = "https://openrouter.ai/api/v1"
+
 func GetOpenRouterCredits(ctx context.Context) (*OpenRouterCredits, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://openrouter.ai/api/v1/credits", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, openRouterBaseURL+"/credits", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -413,7 +416,7 @@ func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 	diagFn("--- " + params.UserPrompt)
 
 	client := openai.NewClient(
-		option.WithBaseURL("https://openrouter.ai/api/v1"),
+		option.WithBaseURL(openRouterBaseURL),
 		option.WithAPIKey(os.Getenv("OPENROUTER_API_KEY")),
 	)
 
@@ -448,6 +451,10 @@ func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 		}
 	}
 
+	// Text the model emitted alongside tool calls; used as the answer if
+	// the final turn comes back empty.
+	var pendingText []string
+
 	for {
 		resp, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 			Model:     getModel(ctx),
@@ -463,21 +470,24 @@ func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 			return "", fmt.Errorf("chat completion failed: %w", err)
 		}
 
-		var costResp struct {
-			Usage struct {
-				Cost *float64 `json:"cost"`
-			} `json:"usage"`
-		}
-		if err := json.Unmarshal([]byte(resp.RawJSON()), &costResp); err == nil && costResp.Usage.Cost != nil {
-			diagFn(fmt.Sprintf("COST $%.6f", *costResp.Usage.Cost))
-		}
+		var meta openRouterRespMeta
+		_ = json.Unmarshal([]byte(resp.RawJSON()), &meta)
 
 		if len(resp.Choices) == 0 {
+			diagFn(meta.summary(""))
 			return "", fmt.Errorf("no completion choices returned")
 		}
 
 		choice := resp.Choices[0]
 		msg := choice.Message
+		finish := string(choice.FinishReason)
+		native := meta.nativeFinishReason()
+
+		diagFn(meta.summary(finish))
+
+		if msg.Refusal != "" {
+			diagFn("REFUSAL " + msg.Refusal)
+		}
 
 		var rsnMsg reasoningMessage
 		if err := json.Unmarshal([]byte(msg.RawJSON()), &rsnMsg); err == nil {
@@ -490,7 +500,13 @@ func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 			}
 		}
 
-		if choice.FinishReason == "tool_calls" {
+		// Run tools whenever the model asked for them, regardless of how
+		// finish_reason is labelled (some providers report "stop").
+		if len(msg.ToolCalls) > 0 {
+			if strings.TrimSpace(msg.Content) != "" {
+				diagFn("TXT " + msg.Content)
+				pendingText = append(pendingText, strings.TrimSpace(msg.Content))
+			}
 			messages = append(messages, msg.ToParam())
 			for _, call := range msg.ToolCalls {
 				result, err := handleTool(ctx, call.Function.Name, call.Function.Arguments)
@@ -505,8 +521,65 @@ func CompleteOpenRouter(ctx context.Context, params Params) (string, error) {
 			continue
 		}
 
-		diagFn("OUT " + msg.Content)
+		content := msg.Content
+		if strings.TrimSpace(content) == "" && len(pendingText) > 0 {
+			// The model answered alongside an earlier tool call and then
+			// ended its turn with no further text; use that earlier answer.
+			content = strings.Join(pendingText, "\n")
+			diagFn("INFO final turn empty, using text from tool-call turn")
+		}
 
-		return msg.Content, nil
+		if strings.TrimSpace(content) == "" {
+			err := fmt.Errorf("%w (finish_reason=%s native=%s completion_tokens=%d reasoning_tokens=%d)",
+				ErrEmptyResponse, finish, native,
+				meta.Usage.CompletionTokens, meta.Usage.CompletionTokensDetails.ReasoningTokens)
+			if msg.Refusal != "" {
+				err = fmt.Errorf("%w refusal: %s", err, msg.Refusal)
+			}
+			diagFn("ERR " + err.Error())
+			return "", err
+		}
+
+		if finish == "length" {
+			diagFn("WARN truncated (finish_reason=length)")
+		}
+
+		diagFn("OUT " + content)
+
+		return content, nil
 	}
+}
+
+// openRouterRespMeta holds fields from the raw OpenRouter response that the
+// openai-go types don't expose (or that are OpenRouter extensions).
+type openRouterRespMeta struct {
+	Model string `json:"model"`
+	Usage struct {
+		PromptTokens            int64    `json:"prompt_tokens"`
+		CompletionTokens        int64    `json:"completion_tokens"`
+		Cost                    *float64 `json:"cost"`
+		CompletionTokensDetails struct {
+			ReasoningTokens int64 `json:"reasoning_tokens"`
+		} `json:"completion_tokens_details"`
+	} `json:"usage"`
+	Choices []struct {
+		NativeFinishReason string `json:"native_finish_reason"`
+	} `json:"choices"`
+}
+
+func (m openRouterRespMeta) nativeFinishReason() string {
+	if len(m.Choices) == 0 {
+		return ""
+	}
+	return m.Choices[0].NativeFinishReason
+}
+
+func (m openRouterRespMeta) summary(finish string) string {
+	s := fmt.Sprintf("RESP model=%s finish=%s native=%s tokens=%d/%d(%d)",
+		m.Model, finish, m.nativeFinishReason(),
+		m.Usage.PromptTokens, m.Usage.CompletionTokens, m.Usage.CompletionTokensDetails.ReasoningTokens)
+	if m.Usage.Cost != nil {
+		s += fmt.Sprintf(" cost=$%.6f", *m.Usage.Cost)
+	}
+	return s
 }

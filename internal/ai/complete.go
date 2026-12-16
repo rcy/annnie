@@ -10,6 +10,7 @@ import (
 
 var ErrBilling = errors.New("I need money: https://rcy.sh/fundannie") //nolint:staticcheck // user-facing message
 var ErrRejected = errors.New("Rejected")
+var ErrEmptyResponse = errors.New("model returned an empty response")
 var Complete = CompleteOpenRouter
 
 const defaultModel = "deepseek/deepseek-chat"
